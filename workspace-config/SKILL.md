@@ -29,7 +29,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。工作
 |---|---|---|
 | `repos` | **仓前缀**（可多字母，如 `UF`/`UB`/`MF`/`MB`）→ 仓库 / 前端 / 后端 / 仓前缀 / 生产分支 / 测试分支（`null`＝未确认） | 创建分支、分支合入检查、清理分支、需求拆解落盘 |
 | `tapdWorkspaces`（或对应需求系统的项目键） | 项目别名 → 项目 id | TAPD 待办查询、TAPD 需求撰写、需求拆解、日报撰写 |
-| `paths` | 各类产物路径：需求拆解、日报、知识库、方案、改动记录、**接口快照**（`apiSnapshots`） | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照 |
+| `paths` | 各类产物路径：需求拆解、日报、知识库、方案、改动记录、**接口快照**（`apiSnapshots`）、**视觉路径卡目录**（`visualRoutes`，索引 + 一画面一文件） | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照、视觉路径记忆 |
 | `devPorts` | 端口段位 / 分配规则（可带 `_note` 写明未定端） | 创建分支（起服务）、类人测试 |
 | `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人测试、测试用例编写、需求拆解（接口查证） |
 | `testEnv` | **端前缀** → 测试环境访问地址（`web`；`null`＝未提供）+ `desc` | 类人测试、自测验收、需求拆解与审查（需要提测试地址时） |
@@ -104,8 +104,13 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。工作
     "dailyReport": "Reports/daily_work/",
     "requirementBreakdown": "Docs/需求拆解/",
     "apiSnapshots": "Docs/API快照/",
-    "_note_knowledge": "知识库已切换为 kb-skills 体系：全局 ~/kb/<slug>/，不走工作区 paths.knowledge；Knowledge/ 仅为存量只读",
-    "knowledge": "Knowledge/",
+    "visualRoutes": "Docs/视觉路径卡/",
+    "knowledge": {
+      "system": "kb-skills",
+      "root": "kb/",
+      "entrySkill": "知识沉淀",
+      "_note": "KB 实体在本工作区 `kb/`（`~/kb` 为指向它的符号链接，kb CLI 照用）；查结论走 知识沉淀（querying-the-wiki）；沉淀走 capturing-takeaways；不再维护旧工作区 Knowledge/（已废弃）"
+    },
     "plans": "Plans/",
     "logs": "Logs/",
     "blogs": "Blogs/"
@@ -158,6 +163,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。工作
 ## 测试
 - 测试环境地址：**只从 json `testEnv` 读**（按端前缀取 `web`）；`null` / 缺键 → **问用户**，**禁止在代码、脚本、历史文档里 grep 猜测**
 - 环境卡：<路径>
+- 视觉路径卡目录：**只从 json `paths.visualRoutes` 读**（缺键就按技能默认 `Docs/视觉路径卡/`，不必问）；内含 `索引.md` + 一画面一文件，agent 只读索引与命中的那一个文件；只记手法，不写结果 / 数据值 / 凭据明文，建议不进 git
 - 跑测命令：<各仓命令>
 - 账号取用纪律：值在 json `testAccounts`；<是否回显 / 登录失败怎么处理 / 开号找谁>
 

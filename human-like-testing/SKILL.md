@@ -1,6 +1,6 @@
 ---
 name: human-like-testing
-description: "Human-like testing ONLY (no fixes): Agent operates a headed browser like a real user (look-snapshot → decide → click/type), explores and exercises the app, collects evidence (console/network/DOM), judges each scenario pass/fail, locates the failing layer, and delivers an evidence-chain test report with suspected root causes and fix directions — but never modifies any code. **Test accounts (lazy-init): read the `testAccounts` array in `Docs/工作区配置.json` first; if the needed role is missing, ask the user for it, append it to that array (keep valid JSON) immediately, and reuse it next time — never guess or self-register an account, never echo credentials into reports.** Use when user says 类人测试, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, human-like testing, exploratory testing. Bootstrap rule: read the workspace 测试环境卡 first; if absent, bootstrap one interactively. Not for writing test cases (use 测试用例编写), impact audits (use 影响面终审), or code fixes (user decides next step after the report)."
+description: "Human-like testing ONLY (no fixes): Agent operates a real browser like a real user (headed, or headless via agent-browser for one-off runs) (look-snapshot → decide → click/type), explores and exercises the app, collects evidence (console/network/DOM), judges each scenario pass/fail, locates the failing layer, and delivers an evidence-chain test report with suspected root causes and fix directions — but never modifies any code. **Test accounts (lazy-init): read the `testAccounts` array in `Docs/工作区配置.json` first; if the needed role is missing, ask the user for it, append it to that array (keep valid JSON) immediately, and reuse it next time — never guess or self-register an account, never echo credentials into reports.** Use when user says 类人测试, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, human-like testing, exploratory testing. Bootstrap rule: read the workspace 测试环境卡 first; if absent, bootstrap one interactively. Not for writing test cases (use 测试用例编写), impact audits (use 影响面终审), or code fixes (user decides next step after the report)."
 ---
 
 # 类人测试（有头浏览器实时操作 + 证据链测试报告，只测不修）
@@ -21,7 +21,7 @@ description: "Human-like testing ONLY (no fixes): Agent operates a headed browse
 | 改完代码出影响面与回归清单 | 代码审查（影响面与回归） |
 | 看完报告后要改：原因分析、修改方案 | 改动建议 / 方案（讨论阶段） |
 | **把目标画面调出来 / 截图**（到画面之前） | `视觉路径记忆`（`visual-route-memory`）：装了就先查卡复用进入状态 + 走最短路径；没装不影响 |
-| **像人一样操作页面，测试并出报告** | **本 skill** |
+| **像人一样操作页面，测试并出报告** | **本 skill**（执行层默认 `agent-browser` 无头驱动，复杂手法回退 Playwright 常驻模式） |
 | 测试中调到的接口要留证 / 以后做 mock | `接口快照`（`api-snapshot`）：按它落盘请求+响应（脱敏、追加版本） |
 
 ---
@@ -124,6 +124,35 @@ description: "Human-like testing ONLY (no fixes): Agent operates a headed browse
 | evaluate | 读 DOM 文本/属性、JS 状态，精确断言 | **数据归属一律 DOM 断言** |
 
 - 等条件不 sleep：用条件等待，断言前确认相关响应已真正到达（防假绿）
+
+---
+
+## 执行层选型：agent-browser 还是 Playwright（2026-11-13 用户口径）
+
+本 skill 的**目的不变**（类人探索 + 证据链报告），但执行层现在有两条路，**默认走第一条**：
+
+| 情况 | 执行层 |
+|:---|:---|
+| 一次性「点一遍、取证、出结论」；跑完就结束 | **`agent-browser`**（全局 CLI，命令级驱动 headless Chrome，不写脚本、不往仓里加依赖） |
+| 需要固定复杂手法（粘贴上传 / 拖拽 / 精确定时）、多步脚本化、要复用登录态跑多轮 | Playwright 常驻模式（下一节） |
+| 要可重复跑、带断言的门禁 | 两者都不用 → Vitest（组件级）或明确向用户申请 |
+
+**agent-browser 核心循环**：`open → snapshot -i → click @eN → snapshot -i`；ref 会随导航/DOM 变化失效，每次动作后重新快照。**每条命令带 `--session`**（另见工作区手册）。
+
+**硬边界**：不做断言框架、无并行 / 报告、不进 CI / `pnpm check`，也**不要**把它或 `@playwright/test` 装进项目仓。
+
+**已踩过的坑（0.43.0 实测，直接背下来）**：
+
+1. **ant-design RangePicker 驱动不了**：`fill` 对受控 input 无效、点开后键盘输入被面板抢焦点、`Control+a` / `Meta+a` 都清不掉。→ 用 `evaluate` 点预设项（`.ant-picker-presets li`）或点 `.ant-picker-cell[title="2026-01-01"]`；更省的是跳过 UI 造数，直接 `evaluate` fetch 同一接口确认数据分布。
+2. **禁用按钮上的 antd Tooltip 不响应 hover / mouse move**。→ `evaluate` 向按钮 `parentElement` 派 `mouseenter` + `mouseover`，再读 `.ant-tooltip-inner`。
+3. **弹窗 DOM 残留会让后续所有点击报「被 `div.ant-modal-wrap` 覆盖」**。这是它的价值（直接告诉你被谁挡住），但业务弹窗（绑定提示 / 授权提示）要先关掉；关掉后 `display:none` 的 wrap 留在 DOM 不影响点击。
+4. **`evaluate` 在页面全局作用域执行**：同名 `const` 二次声明直接 `SyntaxError`。→ 一律包 `(()=>{ ... })()`。
+5. **`get box` 默认不是 JSON**；要坐标就用 `evaluate` 算 `getBoundingClientRect()` 中心。
+6. **列表显示 0 ≠ 后端无数据**：前端默认筛选（如「近 3 天」）会挡掉数据。→ 先 `evaluate` fetch 同 URL 换宽范围确认总数，再决定 UI 怎么改。
+
+**取证首选**：`network requests --json` 里的 `postData`（提交了几条、带没带 shopId 这类结论直接拿它）；`a11y` 内嵌 axe-core 可直接出无障碍 violation。
+
+> 完整命令速查与流水模板：见工作区 `Docs/测试与质量/agent-browser 使用手册.md`（灵创引擎工作区 2026-11-13 建；其他工作区没有就按本节坑位自建）。
 
 ---
 
