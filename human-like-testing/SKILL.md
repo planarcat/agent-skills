@@ -137,7 +137,7 @@ description: "Human-like testing ONLY (no fixes): Agent operates a real browser 
 | 需要固定复杂手法（粘贴上传 / 拖拽 / 精确定时）、多步脚本化、要复用登录态跑多轮 | Playwright 常驻模式（下一节） |
 | 要可重复跑、带断言的门禁 | 两者都不用 → Vitest（组件级）或明确向用户申请 |
 
-**agent-browser 核心循环**：`open → snapshot -i → click @eN → snapshot -i`；ref 会随导航/DOM 变化失效，每次动作后重新快照。**每条命令带 `--session`**（另见工作区手册）。
+**agent-browser 核心循环**：`open → snapshot -i → click @eN → snapshot -i`；ref 会随导航/DOM 变化失效，每次动作后重新快照。**每条命令带 `--session`**（详见 `agent-browser` 技能）。
 
 **硬边界**：不做断言框架、无并行 / 报告、不进 CI / `pnpm check`，也**不要**把它或 `@playwright/test` 装进项目仓。
 
@@ -152,7 +152,7 @@ description: "Human-like testing ONLY (no fixes): Agent operates a real browser 
 
 **取证首选**：`network requests --json` 里的 `postData`（提交了几条、带没带 shopId 这类结论直接拿它）；`a11y` 内嵌 axe-core 可直接出无障碍 violation。
 
-> 完整命令速查与流水模板：见工作区 `Docs/测试与质量/agent-browser 使用手册.md`（灵创引擎工作区 2026-11-13 建；其他工作区没有就按本节坑位自建）。
+> 完整命令速查、等待策略、坑位清单与验收流水模板：读技能 **`agent-browser`**（跨项目共享，含「实测坑位」一节）；遇到新坑、新卡点、新手法，**回写到它的「实测坑位」**，别只留在对话里。
 
 ---
 
