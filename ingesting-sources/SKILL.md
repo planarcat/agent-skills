@@ -60,6 +60,7 @@ owner_repo: Optima-Chat/kb-skills
 2. 按上方类型表读取素材内容
 3. 提取主要论点、证据、实体和开放问题
 4. 在 `~/kb/<local_dir>/wiki/sources/` 中创建或更新对应页面
+   - **中文 H1（2026-11-27 用户口径）**：正文第一行 `# ` 后必须写**中文标题**（可带英文括注，如「售后（after-sale）」）。飞书镜像的文件名直接取自这一行，写英文会让飞书里出现 `lingchuang--overview__xxx.md` 这种看不懂的名字。
 5. 列出哪些 entity、overview 和 analysis 页面受到影响
 6. 如果任务范围包含来源页之外的更新，交给 updating-related-pages 处理，或执行一次有边界的相关页更新
    - 顺手看一眼 `wiki/inbox/`：有与本次主题相关的待整理结论就一并归位（互链+进 index+删 inbox 页）
@@ -83,6 +84,21 @@ owner_repo: Optima-Chat/kb-skills
    > `git filter-branch` / `push --force` 等重写历史的手段解决推送问题**——#45 实锤：
    > 那会永久抹掉用户 raw/ 里的原件。
    > `kb git` 报 `Unknown command: git`（容器里还是旧版 CLI）时改跑 `kb sync`（带认证先拉后推），并照实告诉用户推送结果。
+
+## 飞书镜像同步（2026-11-27 用户口径）
+
+Git 同步后**追加**一步，把本次落库的 wiki 正式页镜像到飞书（本地为源、飞书只读；inbox 不同步）：
+
+```bash
+python3 ~/kb/kb-feishu-sync.py 2>&1 | tail -5
+```
+
+- 路由：`overview/factory-*.md` → 工厂端-知识库；其余正式页 → 用户端-知识库；其他端暂不路由（见 `~/kb/kb-feishu-sync.json` 的 `targets`）。
+- 幂等：内容 hash 未变自动跳过；变了覆盖；**正文 H1 改名会触发覆盖改名**（同一文档，不新建）；映射表 `~/kb/.feishu-map.json`。
+- 文件名：取正文 H1 中文标题；同端重名自动加目录前缀（如「分析 · …」）；无 H1 才回退到 slug--路径。
+- 目录：飞书镜像下按本地目录分「概览 / 实体 / 来源 / 分析」子节点，新页自动入对应目录，存量自动归位。
+- 失败不阻断 ingest：脚本失败只在汇报里加一行「飞书镜像同步失败：<摘要>」，不回滚本地。
+- 交付话术：同步成功可补一句「已镜像到飞书知识库」；失败照实说，不宣称已同步。
 
 ## 来源页内容
 

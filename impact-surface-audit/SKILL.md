@@ -19,7 +19,7 @@ description: "仅在用户明确要求做「最终复查 / 全面影响面检索
 |:---|:---|:---|
 | `改动建议` | 改之前，先讨论怎么改 | 只分析当前问题 |
 | `开发中规范` | 改之中，注释 / 埋点 | 不做影响面 |
-| `代码审查`（影响面与回归） | **一般改动收尾**（默认自动执行） | 常规 d=1/d=2 upstream + 回归清单 |
+| `代码审查`（影响面与回归） | **一般改动收尾**（用户点名影响面 / 回归才做，非默认） | 常规 d=1/d=2 upstream + 回归清单 |
 | **`影响面终审`（本 skill）** | **用户明确要求「最终 / 深度 / 全面」复查** | **穷尽式扫描共用点 × 所有已知盲区** |
 | `改动记录` | 复查后归档（短记 `Logs/` / 长记 `Blogs/`，`开发博客` 已并入它） | — |
 
@@ -273,6 +273,8 @@ gitnexus api_impact --route <route> -r <RepoName>
 
 ## Phase 6：汇总与交付
 
+**交付方式（长输出铁律 · 2026-11-24 用户口径）**：下面四段**成文落盘并自动打开**（落点读配置 `paths.outputDocs`，缺键 → 带建议问一次并写回，不设默认），对话里只留结论与路径、不贴全文；三类证据分开标注的要求在文档里照守。细则见 `开发中规范` Part E（装了才读；没装按本条执行）。
+
 **必须输出以下四段**：
 
 ### 6.1 索引状态
@@ -326,6 +328,7 @@ gitnexus api_impact --route <route> -r <RepoName>
 - [ ] Phase 5 若涉及 API / 权限 / iframe / DB，做了两端匹配
 - [ ] Phase 6 输出的四段完整、消费方均可回溯到证据
 - [ ] 交付时明确标注了「哪些是 MCP、哪些是 grep、哪些是人肉」
+- [ ] 四段已成文落盘并自动打开，对话里只留结论与路径、没有重复贴全表
 - [ ] 未把猜测写成必测
 
 ---
@@ -397,7 +400,7 @@ gitnexus api_impact --route <route> -r <RepoName>
 | 11 | `gitnexus analyze` CLI | 索引更新 | 索引落后时重新构建 | 0（可选） | 耗时长；WSL/HF 镜像不通；索引损坏 | **必须先征询用户**；征询被拒则继续用旧索引并在报告注明"图相对 HEAD 落后 N commits" |
 | 12 | `gitnexus list` CLI | 元数据 | 快速列已索引仓库（等价 #2） | 0 | CLI 不在 PATH（尤其是 WSL 内） | 直接读 `~/.gitnexus/registry.json` |
 | 13 | Shell / PowerShell / WSL bash | 系统 | 跑所有 CLI、grep、git 命令 | 全 Phase | WSL 未启动；PATH 缺失；CRLF/换行问题；heredoc 语法差异 | 换 shell（PowerShell ↔ bash）；写脚本到临时文件再 `sed -i 's/\r$//'` 修复行尾 |
-| 14 | `git status` / `git diff --stat` / `git log` | Git | 摸清本轮 diff、涉及仓库、commit 范围 | 0、1 | 工作区在多仓根（如工作区非仓库）；已 stash | 逐仓 `cd Apps/xxx && git ...` |
+| 14 | `git status` / `git diff --stat` / `git log` | Git | 摸清本轮 diff、涉及仓库、commit 范围 | 0、1 | 工作区在多仓根（如工作区非仓库）；已 stash | 逐仓 `cd <检出根，读配置>/xxx && git ...` |
 | 15 | grep / ripgrep (`rg`) | 全文检索 | 图盲区兜底（type-only import、字符串引用、注解、CSS class） | 3 | 目录太大超时；未安装 `rg` | 退化到 `grep -rn`；分目录跑 |
 | 16 | 源码阅读（`<template>` / `<style>` / Java 注解） | AI 能力 | Phase 4 样式合约人肉审；Phase 5 前后端契约核对 | 4、5 | 文件过大；样式散落多文件；被 `<style scoped>` 或 CSS-in-JS 隐藏 | 分段读；先看根节点样式，再看嵌套滚动容器 |
 | 17 | IDE 静态诊断（`read_lints` 等） | AI 能力 | 快速拿当前文件类型 / lint 报错 | 4、6 | 大 monorepo 时未跑；报错噪声 | 命令行跑 `pnpm typecheck` / `mvn compile` |

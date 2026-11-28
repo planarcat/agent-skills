@@ -41,7 +41,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 | `repos` | **仓前缀**（可多字母，如 `UF`/`UB`/`MF`/`MB`）→ 仓库 / 前端 / 后端 / 仓前缀 / 生产分支 / 测试分支（`null`＝未确认） | 创建分支、分支合入检查、清理分支、需求拆解落盘 |
 | `layout` | **目录布局**：worktree 根（`worktreesRoot`）、主仓与主分支检出根（`checkoutsRoot`）等目录口径——各工作区不同，技能正文一律不写死 | 创建分支、分支合入检查、清理分支、本地服务定位 |
 | `tapdWorkspaces`（或对应需求系统的项目键） | 项目别名 → 项目 id | TAPD 待办查询、TAPD 需求撰写、需求拆解、日报撰写 |
-| `paths` | 各类产物路径：需求拆解（`requirementBreakdown`）、日报（`dailyReport`）、知识库（`knowledge`）、方案（`plans`）、改动记录（`logs`/`blogs`）、接口快照（`apiSnapshots`）、视觉路径卡目录（`visualRoutes`）、**界面原型与设计稿**（`uiPrototype`） | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照、视觉路径记忆、界面优化设计 |
+| `paths` | 各类产物路径：需求拆解（`requirementBreakdown`）、日报（`dailyReport`）、知识库（`knowledge`）、方案（`plans`）、改动记录（`logs`/`blogs`）、接口快照（`apiSnapshots`）、视觉路径卡目录（`visualRoutes`）、**界面原型与设计稿**（`uiPrototype`）、**长输出文档**（`outputDocs`） | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照、视觉路径记忆、界面优化设计、各技能的长输出交付（用法见 `开发中规范` Part E，本技能只登记键） |
 | `devPorts` | 端口段位 / 分配规则（可带 `_note` 写明未定端） | 创建分支（起服务）、类人测试 |
 | `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人测试、测试用例编写、需求拆解（接口查证） |
 | `testEnv` | **端前缀** → 测试环境访问地址（`web`；`null`＝未提供）+ `desc` | 类人测试、自测验收、需求拆解与审查（需要提测试地址时） |
@@ -123,6 +123,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
     "apiSnapshots": "Docs/API快照/",
     "visualRoutes": "Docs/视觉路径卡/",
     "uiPrototype": "Docs/设计稿/",
+    "outputDocs": "Docs/输出文档/",
     "knowledge": {
       "system": "kb-skills",
       "root": "kb/",
@@ -186,6 +187,9 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 - 跑测命令：<各仓命令>
 - 验证基建：<混合壳工作区填——壳引擎（WKWebView / Chromium / WebView2）、WebKit 探针脚本路径（无头 WebKit 属性断言，类人测试「双引擎验证链」L1 用）、壳层截图通道（`screencapture -l` 的窗口定位方式）；纯 Web 工作区写「无」或省略>
 - 账号取用纪律：值在 json `testAccounts`；<是否回显 / 登录失败怎么处理 / 开号找谁>
+
+## 向用户交付
+- 长输出文档目录：**只从 json `paths.outputDocs` 读**（缺键 → 按缺项铁律带建议问一次，不设默认）；技能没有固定落点的长内容 / 待取用文案落这里，写完自动打开，细则见通用库 `开发中规范` Part E
 
 ## 规范源
 - <规范名>：<路径或「技能自带 references/xxx」>

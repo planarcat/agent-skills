@@ -1,6 +1,6 @@
 ---
 name: knowledge-precipitation
-description: "知识沉淀总入口（底层已切换为 kb-skills 体系，2026-11-03 用户口径）：把开发与对话中值得长期记住的知识，沉淀进全局知识库 ~/kb/<slug>/（每库独立 git + wiki 结构，支持 lint 与企业同步）。当用户说「沉淀一下」「沉淀知识」「记进知识库」「更新业务文档」「补一下业务文档」「记住这个」「这个结论存一下」时触发（兜底入口）；也被 日报采集共写/日报撰写（连续沉淀）、代码审查（影响面与回归）、改动记录、方案（锁定阶段·ADR）、生成提交（防腐烂提醒）在收尾时挂载调用。按意图路由到 6 个子 skill（initializing-kb / ingesting-sources / updating-related-pages / querying-the-wiki / linting-the-wiki / capturing-takeaways）。**总结工作内容 / 日报链路挂载时自动落盘，不等点头、不提问**（2026-11-11 用户口径）。只沉淀，不开发，不改业务源码。"
+description: "知识沉淀总入口（底层已切换为 kb-skills 体系，2026-11-03 用户口径）：把开发与对话中值得长期记住的知识，沉淀进全局知识库 ~/kb/<slug>/（每库独立 git + wiki 结构，支持 lint 与企业同步）。当用户说「沉淀一下」「沉淀知识」「记进知识库」「更新业务文档」「补一下业务文档」「记住这个」「这个结论存一下」时触发（兜底入口）；也被 日报采集共写/日报撰写（连续沉淀）、代码审查（影响面与回归）、改动记录、方案（锁定阶段·ADR）、生成提交（防腐烂提醒）在收尾时挂载调用。按意图路由到 6 个子 skill（initializing-kb / ingesting-sources / updating-related-pages / querying-the-wiki / linting-the-wiki / capturing-takeaways）。**由 `summarize-work`（总结工作）/ 日报链路挂载时自动落盘，不等点头、不提问**（2026-11-11 / 2026-11-19 用户口径）。只沉淀，不开发，不改业务源码。"
 ---
 
 # 知识沉淀（总入口 · 底层 kb-skills 体系）
@@ -41,6 +41,18 @@ description: "知识沉淀总入口（底层已切换为 kb-skills 体系，2026
 | 「检查一下知识库」 | `linting-the-wiki` | 结构 / 债务 / 缺口体检 |
 
 **子 skill 正文是执行标准**：路由命中后 Read 对应 `SKILL.md` 全文再动手，不要凭本页概述执行。
+
+## 飞书镜像同步（2026-11-27 用户口径）
+
+本地 `~/kb/` 是真相源，飞书是只读镜像。落盘类子 skill（capturing-takeaways / ingesting-sources /
+linting-the-wiki）Git 同步后追加 `python3 ~/kb/kb-feishu-sync.py 2>&1 | tail -5`。
+路由：`overview/factory-*.md`→工厂端-知识库，其余正式页→用户端-知识库，其他端待定；
+inbox 待整理区不同步。幂等靠 `~/kb/.feishu-map.json`（内容 hash 未变跳过）。失败不阻断沉淀，
+只在汇报加一行。配置见 `~/kb/kb-feishu-sync.json`。
+**中文 H1**：飞书文件名取正文第一行 `# ` 后的标题；所有落盘页（含 inbox）的 H1 必须写中文，
+可带英文括注（如「售后（after-sale）」），禁止只写英文 slug。H1 改名会自动触发飞书原地改名，不新建。
+**按目录归档**：飞书镜像在本地目录下建了「概览 / 实体 / 来源 / 分析」子节点，新页自动入对应目录，
+存量自动归位；对应 token 在 `~/kb/kb-feishu-sync.json` 的 `targets.<端>.dirs`。
 
 ## 挂载点（收尾自动触发 · 落笔人铁律不变）
 

@@ -57,10 +57,16 @@ owner_repo: Optima-Chat/kb-skills
    > **冲突与红线**：`kb git pull --rebase` 冲突时——先 `git rebase --abort` 回到冲突前，改用
    > `kb git pull --no-rebase` 合并；在冲突文件里**保留双方内容**并加一行「⚠️ 冲突待人工裁决」，
    > commit 后告知用户哪几处需要裁决，绝不静默丢弃任何一方。
+
    > push 失败（4xx/网络）→ 把错误原样报给用户，按提示重试或拆分；**绝不用
    > `git filter-branch` / `push --force` 等重写历史的手段解决推送问题**——#45 实锤：
    > 那会永久抹掉用户 raw/ 里的原件。
    > `kb git` 报 `Unknown command: git`（容器里还是旧版 CLI）时改跑 `kb sync`（带认证先拉后推），并照实告诉用户推送结果。
+
+9. 飞书镜像同步（2026-11-27 用户口径）：inbox 归位成正式页后，Git 同步追加一步
+   `python3 ~/kb/kb-feishu-sync.py 2>&1 | tail -5`（本地为源、飞书只读；路由/幂等见
+   `~/kb/kb-feishu-sync.json` 与 `~/kb/.feishu-map.json`）。失败只在汇报加一行，不回滚本地。
+   归位时若正文 H1 是英文，改成中文标题（可带英文括注）——飞书文件名取自这一行。
 
 ## 要检查什么（CLI 之外的人工检查）
 

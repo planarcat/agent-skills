@@ -2,9 +2,5 @@
 report-skill-portable/
 *.bak-*
 
-# 本机安装状态：记住装过哪些技能目录，路径与机器绑定，不进仓库
-install.config
-install.config.bak*
-
 # 系统
 .DS_Store

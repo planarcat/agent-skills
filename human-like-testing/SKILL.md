@@ -1,9 +1,11 @@
 ---
 name: human-like-testing
-description: "Human-like testing ONLY (no fixes): Agent operates a real browser like a real user (headed, or headless via agent-browser for one-off runs) (look-snapshot → decide → click/type), explores and exercises the app, collects evidence (console/network/DOM), judges each scenario pass/fail, locates the failing layer, and delivers an evidence-chain test report with suspected root causes and fix directions — but never modifies any code. **Test accounts (lazy-init): read the `testAccounts` array in `Docs/工作区配置.json` first; if the needed role is missing, ask the user for it, append it to that array (keep valid JSON) immediately, and reuse it next time — never guess or self-register an account, never echo credentials into reports.** Use when user says 类人测试, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, human-like testing, exploratory testing. Bootstrap rule: read the workspace 测试环境卡 first; if absent, bootstrap one interactively. Not for writing test cases (use 测试用例编写), impact audits (use 影响面终审), or code fixes (user decides next step after the report)."
+description: "Human-like testing ONLY (no fixes): operate a real browser like a user (headed, or headless via agent-browser) — exercise scenarios, collect evidence (console/network/DOM), judge pass/fail, locate the failing layer, deliver an evidence-chain report (root causes + fix directions). Never modify code. Hybrid shells (Tauri/Electron) in scope: client WebView engine (macOS WKWebView) differs from Chromium — WebKit-sensitive changes (SVG/SMIL animation, paint server, gradients, CSS animation edge cases) must run the 双引擎验证链, not Chromium-only checks. Test accounts (lazy-init): read `testAccounts` in 工作区配置.json; missing role → ask user once, append (keep valid JSON), reuse; never guess or echo credentials. Use when user says 类人测试, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, 验证客户端界面, human-like testing, exploratory testing. Read workspace 测试环境卡 first; if absent, create one interactively. Not for writing test cases (测试用例编写), impact audits (影响面终审), or code fixes."
 ---
 
 # 类人测试（有头浏览器实时操作 + 证据链测试报告，只测不修）
+
+> **工作区配置铁律（2026-11-19 用户口径 · 先于一切动作）**：本技能用到的全部工作区特定值只从**工作区配置**读，配置可能在**仓库 `AGENTS.md` 正文**里（会自动进系统上下文），也可能在 `AGENTS.md` **指到的专门配置文件**里（有指针就按指针读）。**上下文里没有本技能需要的某项配置 → 停下来问用户要**，禁止自行搜索文件系统、禁止默认路径兜底、禁止自己找（含搜代码 / 文档 / git 历史）、自己编、自己猜；配置相关值**不对或没有 → 中断所有工作**，先问，等用户补齐再继续。本技能读取：`testAccounts`（测试账号）、`testEnv`（被测地址）、md›测试›环境卡（测试环境卡路径）。细则见 `workspace-config`（装了才读；没装按本条执行）。
 
 一句话定位：Agent **像真实用户一样**操作有头浏览器——边看边点、逐场景测试、取证、判定通过/不通过；发现问题**停在报告**（含疑似根因与修复建议方向），**不改任何代码**。交付的是**证据链测试报告**，不是口头保证。
 
@@ -44,9 +46,9 @@ description: "Human-like testing ONLY (no fixes): Agent operates a real browser 
   - 方式：<表单 / SSO / 短信验证码 / 扫码>
   - 账号：读 `工作区配置.json` 的 `testAccounts`，按 `role` / `end` 选（**缺哪条问用户要哪条**，要到写回 json，下次直接用）
   - 验证码：<交还用户手输 ｜ 测试环境固定码 ｜ 关闭校验>
-- 页面形态：纯 Web / Tauri / Electron / 其他混合壳
+- 页面形态：纯 Web / Tauri / Electron / 其他混合壳（混合壳**注明壳引擎**：WKWebView / Chromium / WebView2）
 - 桥接 mock：<如 @tauri-apps/api/mocks 的 mockIPC；无则写"无">
-- 取证：<console/network/DOM 怎么拿；混合壳注明哪层可拿>
+- 取证：<console/network/DOM 怎么拿；混合壳注明哪层可拿、走什么通道——Chromium 系＝CDP，WKWebView＝Safari 通道，见「双引擎验证链」>
 - 沉淀：<踩坑记录落点>
 - 复用工具：<常驻浏览器指令服务地址 / profile 目录 / 无 —— 见 `references/常驻浏览器.md`>
 ```
@@ -136,6 +138,7 @@ description: "Human-like testing ONLY (no fixes): Agent operates a real browser 
 | 一次性「点一遍、取证、出结论」；跑完就结束 | **`agent-browser`**（全局 CLI，命令级驱动 headless Chrome，不写脚本、不往仓里加依赖） |
 | 需要固定复杂手法（粘贴上传 / 拖拽 / 精确定时）、多步脚本化、要复用登录态跑多轮 | Playwright 常驻模式（下一节） |
 | 要可重复跑、带断言的门禁 | 两者都不用 → Vitest（组件级）或明确向用户申请 |
+| 混合壳的 WebKit 引擎验证（壳真值 / WebKit 敏感特性交付门禁） | 上面三条全是 Chromium，**都不适用** → 本文件「双引擎验证链」（2026-11-20 用户口径） |
 
 **agent-browser 核心循环**：`open → snapshot -i → click @eN → snapshot -i`；ref 会随导航/DOM 变化失效，每次动作后重新快照。**每条命令带 `--session`**（详见 `agent-browser` 技能）。
 
@@ -202,6 +205,7 @@ description: "Human-like testing ONLY (no fixes): Agent operates a real browser 
 | 提交了什么 / 几条 / 字段值 / 顺序 | **请求体（network POST body）** | 保留 request log；必要脱敏后进报告或接口快照 |
 | 列表归属 / 文案 / 状态标签 | **DOM 断言** | 截图不看数据归属 |
 | 图案有没有、位置对不对、布局错位 | **截图** | 视觉结论才用截图，并配同一画面的正常对照 |
+| 动效 / 渐变「在不在动」 | **属性两次采样差分** | 相隔采样同一 computed 属性两次（如 `strokeDashoffset` / `gradientTransform`），两次不同＝在动——可复核的布尔值，**不看截图猜**；截图只做形态目检（2026-11-20 口径，见「双引擎验证链」） |
 | 接口对不对 | 响应体 + 状态码 | 接口错＝后端/契约，UI 错＝前端，只定位不修 |
 
 ## 稳定性条款
@@ -220,12 +224,33 @@ description: "Human-like testing ONLY (no fixes): Agent operates a real browser 
 能降维就降维——同一问题在哪层能复现就在哪层测、就在哪层记录：
 
 1. **Web 层（主战场，~80% bug）**：mock 桥接（Tauri 用 `mockIPC`），浏览器自动化直打 dev URL
-2. **Webview 层**：需要真实桥接时开 devtools / 远程调试（CDP）
+2. **Webview 层**：需要真实桥接 / 引擎真值时，**按壳引擎选通道**——Electron（Chromium）走 CDP / devtools；**Tauri macOS（WKWebView）走 Safari 通道**（开发菜单 / safaridriver，见下节）；Windows WebView2 走 Edge DevTools 协议。**拿 CDP 连 WKWebView 是错通道**（2026-11-20 用户口径）
 3. **原生壳层**：窗口/对话框/托盘等特有行为才下沉，OS 级自动化或官方 WebDriver 方案，取证靠日志+截图
+
+## 双引擎验证链（混合壳交付门禁 · 2026-11-20 用户口径）
+
+**壳 ≠ 网页**：客户端壳的 WebView 引擎（macOS Tauri＝WKWebView）与开发时用的 Chromium 行为不一致——SVG 动画 / SMIL / paint server / 渐变 / CSS 动画边界行为都可能有引擎差异。**这类敏感特性只在 Chromium 里验证过 = 没验证完**（2026-11-20 连线动效四轮返工实录：客户端三次静止而 Chromium 正常）。环境卡「页面形态」是混合壳 → 涉敏感特性的改动按下链走：
+
+| 层 | 通道 | 什么时候用 |
+|:--|:--|:--|
+| **L1 日常主力** | 无头 WebKit（Playwright `webkit.launch`）驱动真实页面 + 属性断言；探针脚本路径**读工作区配置「验证基建」**（缺失 → 问用户，不自带、不现场造） | WebKit 敏感改动交付前必跑，用户零参与 |
+| **L2 引擎疑点隔离** | 把可疑机制抽成**最小 HTML 探针页**，双帧截屏差分（需屏幕录制权限） | 怀疑「某机制某引擎不支持」时，定位引擎边界 |
+| **L3 壳层真值** | `screencapture -l <窗口id>` 对客户端本体双帧差分 | 抽检壳合成路径 / 壳特有行为；**露边协议**——完全遮挡的窗口 macOS 丢缓冲区、WKWebView 暂停重绘 → 截到空黑；**窗口露一条边即可**，不必在前台 |
+| **L4 可选全自动化** | `sudo safaridriver --enable`（一次授权） | 连 Safari 截屏都要自动化时；未启用 → 向用户要一次授权，**不预设已授** |
+
+- **量化断言纪律**：「动没动」不看截图猜——同一 computed 属性相隔采样两次做差分（两次不同＝在动），结论是可复核的布尔值；截图只做形态目检
+- **定性纪律**：一个现象（如客户端静止）可能有多个原因（引擎不支持 / 未加载新 bundle / 壳合成路径）——逐个排除，区分「已证」与「嫌疑」；**定性被推翻要当场回写备案**，错误定性留着会误导下一轮
+- **已知 WKWebView 判据（2026-11-20 实测沉淀）**：
+  - SMIL `animateTransform` 在 WKWebView 不生效 → 客户端兼容动画别用 SMIL（用 CSS animation / rAF）
+  - `objectBoundingBox` 渐变的轴要对齐线自身方向（横向长线用 `userSpaceOnUse` 沿向），否则不可辨
+  - 视觉语义会被按形状解读：白色短划脉冲被读作「长虚线」——判视觉不只看实现意图
+  - 渐变「渐变感」由周期与停点密度决定（260px+五停点可辨；120px+三停点形同纯色）
 
 ---
 
 ## 测试报告模板（收尾必交付，落点按环境卡「沉淀」项）
+
+**交付方式（长输出铁律 · 2026-11-24 用户口径）**：报告是正式产物，**文档就是它、不另存**；按环境卡「沉淀」项落盘后**自动打开**，对话里只留整体判定与路径、不贴全文。细则见 `开发中规范` Part E（装了才读；没装按本条执行）。
 
 ```markdown
 # 类人测试报告：<任务一句话>
@@ -266,5 +291,6 @@ description: "Human-like testing ONLY (no fixes): Agent operates a real browser 
 - [ ] 数据归属用 DOM 断言；入参 / 条数类结论有请求体留证
 - [ ] 未通过场景已复测确认非偶发；通过场景至少走过一次反向 / 重复路径（不只一遍正向）
 - [ ] 探索性测试已在报告标注，并列出走过的路径
+- [ ] **混合壳且涉 WebKit 敏感特性 → 双引擎验证链已跑**（至少 L1）；客户端未覆盖项已在报告标注「客户端未实测」
 - [ ] **未改任何代码**（含 testid、配置、依赖）
-- [ ] 测试报告已按环境卡「沉淀」项落盘，并在汇报里给了路径
+- [ ] 测试报告已按环境卡「沉淀」项落盘并自动打开，汇报里只留整体判定与路径
