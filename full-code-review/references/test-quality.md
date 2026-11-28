@@ -85,28 +85,34 @@
 | 需求档位 = **重** | 变异不达标不许收工 |
 | 用户说「测试够不够硬」「跑变异」 | 直接跑 |
 
-**不跑这一问**：纯 UI 模板 / 样式 / 文案改动；目标仓无 vitest 或无 stryker 配置（记「跳过（无能力）」并报备）。
+**不跑这一问**：纯 UI 模板 / 样式 / 文案改动；目标仓无对应变异工具或配置（记「跳过（无能力）」并报备）。
 
-### 怎么跑
+### 怎么跑（按端与语言探测，不写死工具）
 
-```bash
-pnpm exec stryker run          # 配置见 stryker.config.json（testRunner: vitest）
-```
+**先探测，再决定命令**——看仓库已有的 `package.json` / `stryker.config.*` / `pom.xml` / `go.mod` / `requirements.txt` / `pyproject.toml` 与测试脚本，按实际基建选：
 
-- 阈值 `thresholds: { high: 80, low: 60, break: 60 }` —— **低于 break 即 `exit 1`**（进程级，本体系最硬的一道）
-- `mutate` **只圈核心模块**，不整仓跑（全量变异按实测吞吐要 100+ 小时）
-- 报告落在 `reports/mutation/`（已 gitignore）
+| 端 / 语言 | 探测到 | 命令（按仓内配置调整） |
+|:--|:--|:--|
+| 前端 JS / TS | `stryker.config.*` + vitest | `pnpm exec stryker run` |
+| 后端 Java | `pom.xml` + PIT 插件 | `mvn org.pitest:pitest-maven:mutationCoverage` |
+| 后端 Go | go-mutesting / grog 配置 | 按仓内脚本执行 |
+| 后端 Python | `mutmut` / `cosmic-ray` 配置 | `mutmut run` 等 |
+| 其它 / 无配置 | — | **跳过（无能力）**，不伪造分数 |
+
+- 阈值沿用 `high 80 / low 60 / break 60`，换算成所用工具的等价配置；**低于 break 即失败**（进程级，本体系最硬的一道）
+- `mutate` **只圈核心模块**（校验 / 计算 / 状态映射 / 核心业务规则），不整仓跑（全量变异按实测吞吐要 100+ 小时）
+- 报告落在仓库既有的变异报告目录（如 `reports/mutation/`），已 gitignore 的不要提交
 
 ### 红线（两条）
 
-1. **不得改测试** —— 审查角色只出意见，补测试由用户 / 开发决定（要改也走 `开发中规范` 的解锁留痕）。
+1. **子代理不得改测试** —— 审查角色只出意见。**主代理拿到结论后，按 `开发中规范` Part F 直接补测试用例（堵覆盖缺口）**，仍走解锁 → 改 → commit message 留痕 → 锁回的流程；改既有断言语义仍要用户发话。
 2. **不得改实现** —— 更不许为了"提高得分"去改被测代码。
 
 ### 仓无此能力时
 
-目标仓没有 vitest / 没有 `stryker.config.json` → **不发无能力的判定**，报告里记：
+目标仓没有可用的变异工具 / 配置（前端无 vitest + stryker，后端无对应语言的变异框架）→ **不发无能力的判定**，报告里记：
 
-> 测试质量·变异：**跳过（无能力）** —— 本仓无 vitest / stryker 配置。
+> 测试质量·变异：**跳过（无能力）** —— 本仓无对应语言的变异测试基建。
 
 **"跳过" ≠ "通过"**：该档纪律记为**未覆盖**，随收工报备。
 
@@ -125,7 +131,7 @@ pnpm exec stryker run          # 配置见 stryker.config.json（testRunner: vit
 ### 测试质量（覆盖 + 变异）
 
 - 覆盖：<概览>
-- 变异：`pnpm exec stryker run` → <X>%（阈值 break 60%）→ <达标 / 未达标（打回补齐） / 跳过（无能力）>
+- 变异：`{按端与语言探测出的命令}` → <X>%（阈值 break 60%）→ <达标 / 未达标（打回补齐） / 跳过（无能力）>
 
 | 存活变异体 | 位置 | 变异内容 | 说明（哪条断言没钉住） | 补测建议 |
 |:--|:--|:--|:--|:--|

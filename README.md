@@ -10,41 +10,35 @@
 
 **不知道该用哪个技能**：读入口技能 **`playbook`**。它是技能地图 + 流程路由——按你现在处在哪一步（需求/方案/执行/锁定/汇报），把你指到对应的执行技能。**它不替代任何执行技能，只负责带路。**
 
-**换机器 / 换工具**：克隆一次，**指定技能目录装一次**，之后不用再输路径。
+**换机器 / 换工具**：克隆仓库，把每个技能目录软链进工具的技能目录（本库**不提供安装脚本**，一条循环命令就够）：
 
 ```bash
+mkdir -p ~/.claude/skills            # 技能目录必须已存在；Claude Code / Cursor / Codex 都兼容读它
 git clone https://github.com/planarcat/agent-skills ~/agent-skills
 cd ~/agent-skills
-./install.sh ~/.claude/skills        # 或 ~/.workbuddy/skills，看你用哪个工具
+for d in */; do [ -f "${d}SKILL.md" ] && ln -s "$PWD/${d%/}" ~/.claude/skills/"${d%/}"; done
 
-# 公司技能在另一个仓库，另装一边（它有自己的入口 `灵创入口`）
+# 公司技能在另一个仓库，同样克隆后软链（它有自己的入口 `灵创入口`）
 git clone https://cnb.cool/planarcat/lingchuang-skills ~/lingchuang-skills
-cd ~/lingchuang-skills && ./install.sh ~/.claude/skills
+cd ~/lingchuang-skills
+for d in */; do [ -f "${d}SKILL.md" ] && ln -s "$PWD/${d%/}" ~/.claude/skills/"${d%/}"; done
 ```
 
-**Windows**（PowerShell 不认 `.sh`，用 `install.ps1`，行为一致、默认用目录联接）：
+只想要几个技能：把循环换成逐个 `ln -s` 点名即可。用拷贝代替软链也行（`cp -R`），代价是每次 `git pull` 后要重新拷。
 
-```powershell
-git clone https://github.com/planarcat/agent-skills $env:USERPROFILE\agent-skills
-cd $env:USERPROFILE\agent-skills
-powershell -ExecutionPolicy Bypass -File .\install.ps1 $env:USERPROFILE\.claude\skills
-```
+**一条铁律**：别把仓库整个 clone 到技能目录里面。工具只往下扫一层，只认 `<技能目录>/<技能名>/SKILL.md`；多套一层就扫不到——所以才有上面"逐技能软链"这一步。
 
-**装完一次就记住了**：这个路径会写进仓库根的 `install.config`。以后只要 `cd ~/agent-skills && ./install.sh`，它就会**把仓库技能更新到所有记住过的目录**（换机器、多工具并行都照顾到）。仓库 `git pull` 后技能立即生效，**不必重装**（软链接模式）。
+**一条稳定性铁律**：`playbook` 这个入口名**永不改**（改名 = agent 从原来的位置进不来）。技能可以随时增改内容，但改名/移动/删除要同步两处：`playbook` 的地图、本 README。
 
-**两条安全约定**：
-1. **不主动创建技能目录**——你给的路径必须已存在；不存在就跳过并提示（比如把 Windows 路径拿到 mac 上跑，只会提示"不存在"）。
-2. 记住的路径**每次运行都重新检查**：路径没了（换机、盘没挂）就跳过，不会瞎建目录。
+### 向用户交付：内容多就落盘，落盘就打开（2026-11-24 口径）
 
-`install.config` 是**本机状态**（每行一个路径），已在 `.gitignore` 里，不会进仓库；`./install.sh --targets` 查看、`--forget <目录>` 移除。
+所有技能共守一条铁律，本体在 `development-guardrails`（开发中规范）的 **Part E**：agent 向你输出时，**内容长**（对话里要翻屏、大表格、多段代码）、或属于**你要复制到别处用的成品**（贴 TAPD / 飞书 / IM、提交说明、提示词、命令清单）→ **必须写成文档并自动打开**，对话里只留结论与路径。
 
-**装过一次的模式会被记住**：用 `--copy` 装的目录，记录成 `copy <路径>`，以后不带参数跑**也不会**被悄悄换成软链接（工具不认软链接的机器就靠这条防呆）；软链接装的就是一行裸路径。想改模式，重跑一次带对应参数的安装即可。
-
-**关于 `.bak-<时间戳>` 备份**：只在**目标位置原有真实目录、且内容与仓库不一致**（可能有你的本地改动）时才会产生，原样保留、不删。内容与仓库一致时**直接替换、不备份**。清理用 `./install.sh --prune-bak`（默认只提示，不删）。
-
-**一条铁律**：别把仓库整个 clone 到技能目录里面。工具只往下扫一层，只认 `<技能目录>/<技能名>/SKILL.md`；多套一层就扫不到。`install.sh` 存在的唯一理由就是替你把这一层拆开。
-
-**一条稳定性铁律**：`playbook` 这个入口名**永不改**（改名 = agent 从原来的位置进不来）。技能可以随时增改内容，但改名/移动/删除要同步三处：`playbook` 的地图、`install.sh` 的分组、本 README。
+- 技能本来就有正式产物的（日报落稿、需求拆解、审查清单、测试报告…），文档就是那份产物，写完打开，不另存第二份。
+- 没有固定落点的，落工作区配置 `paths.outputDocs`（缺键时 agent 会带建议问一次并写回，每个工作区只问一次）。
+- 各技能的「输出 / 汇报 / 交付」步骤都已接上；几行能说清的短回答与规定死的短回执不受影响。
+- **没加载任何技能的普通对话**：只能靠常驻规则——可粘贴的片段在 Part E 的 E.5，贴进工作区 `AGENTS.md` 或工具全局规则即可。
+- 自动打开走系统默认应用：想让 `.md` 用顺手的编辑器打开，把 `.md` 的默认应用设成 Obsidian / VS Code / Typora。
 
 ### 各工具的技能目录
 
@@ -59,77 +53,20 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 $env:USERPROFILE\.claude\
 
 **装完要重启那个工具**才生效——技能名和描述是启动时读入的，之后改描述也要重启；只改正文不用重启。Claude Code 里用 `/skills` 可以确认是否已加载。
 
-### 只想装一部分
-
-`./install.sh` 不带参数会装**本库全部技能**。只想要一组就点名分组，不用逐个列技能名：
-
-```bash
-./install.sh --group plan    ~/.claude/skills    # 方案（讨论→执行→锁定）
-./install.sh --group dev     ~/.claude/skills    # 开发与质量（护栏/影响面/冲突/审查/测试/提交）
-./install.sh --group design  ~/.claude/skills    # 界面设计规范 + 界面优化设计
-./install.sh --group journal ~/.claude/skills    # 记录与沉淀（改动记录 / 开发博客）
-./install.sh --list                              # 看有哪些技能和分组，不安装
-```
-
-**分组安装会自动带上入口 `playbook`**（它只有一个文件，不占地方，但能让 agent 找到北）。
-
-**公司技能在另一个仓库**（`lingchuang-skills`）：分组是 `report`（日报三件套）/ `tapd`（TAPD 需求与拆解）/ `query`（CNB 推送、TAPD 待办核查）/ `branch`（分支创建、合入检查、清理）——它有**自己的入口** `灵创入口`（目录 `lc-playbook`），装进同一个技能目录即可；两库的入口名**必须不同**，同名目录会在安装时互相覆盖。
-
-### 安装 / 更新
-
-| 命令 | 作用 |
-|:---|:---|
-| `./install.sh <目录>` | 装到该目录（**默认软链接**），并**记住这个路径** |
-| `./install.sh` | 不带参数：把仓库技能**更新到所有记住过的目录**（日常就用这条） |
-| `./install.sh --targets` | 看记住哪些安装目录，并逐个检查是否存在 |
-| `./install.sh --forget <目录>` | 忘掉一个目录（已装的文件不动） |
-| `./install.sh --copy` | 退回拷贝模式（不使用软链接时） |
-| `./install.sh --prune` | 清理指向本仓库但已失效的软链接（对全部记忆目录） |
-| `./install.sh --prune-bak` | 清理 `<技能名>.bak-<时间戳>` 旧备份（只在该技能已改挂软链时） |
-| `./install.sh --list` | 列技能、分组与记住的目录，不安装 |
-
-举例：
-
-```bash
-./install.sh ~/.workbuddy/skills              # WorkBuddy：装一次并记住
-./install.sh --group report ~/.claude/skills  # 只装一组（自动带上入口 playbook）
-./install.sh ~/.claude/skills report-writer tapd-todo-query   # 点名几个
-./install.sh                                  # 以后：一键更新上面所有目录
-```
-
-> 软链接模式下，**改内容不用重装**（`git pull` 即生效）；只有在仓库**新增/删除技能**时才需要跑一次 `./install.sh`。
-
-### 把某个技能 / 技能组移植到别处
+### 把某个技能带到别处
 
 **入口 `playbook` 只是索引，不是依赖**——地图指向技能，技能不反向依赖 `playbook`，也不依赖别的技能的文件。所以**任意单个技能都可以被单独拷走直接使用**：
 
 ```bash
-# 只拿一个技能（带它自己的 references/），从仓库产出一个独立文件夹
-./install.sh --copy --no-entry ~/export report-writer
-
-# 拿一整组（--no-entry 表示不带入口 playbook）
-./install.sh --copy --no-entry --group report ~/export
-
-# 拿全库
-./install.sh --copy --no-entry ~/export
+cp -R full-code-review ~/export/     # 连同它自己的 references/、scripts/ 一起拷，产物是普通文件夹
+tar -czf skills.tar.gz -C ~/export . # 离线 / 打包给别人
 ```
 
-`--copy` 会**逐技能整体拷贝**（保留各自的 `references/`、`scripts/`），产物就是一个普通文件夹，丢到任何工具的技能目录里都能用，不需要仓库在场。
+丢到任何工具的技能目录里都能用，不需要仓库在场。**不装 `playbook`** 就按各技能自己的触发词直接唤起，完全够用。
 
-| 情形 | 怎么做 |
-|:---|:---|
-| 装到另一台机器 / 另一个工具 | `--copy` 出独立包，或 `git clone` 后在那台机器跑 `./install.sh` |
-| 只要几个技能 | 命令末尾点名：`./install.sh --copy ~/export report-writer tapd-todo-query` |
-| 离线 / 打包给别人 | `tar -czf skills.tar.gz -C ~/export .` |
-| 保留完整历史 | `git archive --format=tar HEAD report-writer | tar -x -C ~/export` |
+**自包含性提醒**：技能目录不写跳出自身的相对路径；少数正文里有"规范源见 `<同仓库技能>/references/…`"这类**文档级指针**——同仓库（或同组）一起搬能解析，单搬一个时指针指空（不影响执行，按技能自带 `references/` 走）。唯一的已知软耦合在**公司库**：日报三件套共用一份规范源（`report-writer` 内），建议整组搬。
 
-**自包含性体检**：`./install.sh --lint` —— 检查每个技能目录有没有跳出自身目录的相对路径，列出"文档级跨技能指针"（例如某技能正文写着"规范源见 `report-writer/references/spec.md`"），并检测**同名参考文件漂移**（同一份文档在多个技能里各留一份时，内容必须一致）。
-
-> 唯一的已知软耦合：**日报三件套共用一份规范源**（`spec.md` 放在 `report-writer` 里），建议整组移植；单独搬 `report-pipeline` 或 `report-draft-filter` 也能跑，只是"口径冲突回查"那个指针会指空，改为以它们自带 `references/` 为准。
-
-**移植后入口怎么办**：不装 `playbook` 就按各技能自己的触发词直接唤起，完全够用；装了 `playbook` 就要注意它是**全库地图**——只装了子集时，地图里会列到没装的技能，按需裁掉那几行（或干脆不带入口，用 `--no-entry`）。
-
-**工具不支持 Skill 机制时**：把技能正文（`SKILL.md` + `references/`）直接拷进该工具的规则文件 / 项目根目录的 `AGENTS.md`。早先有个 `report-pipeline/scripts/export-portable.py` 干这件事，但它整份是 v2 口径（七模块 / 责任内联 / 21:00 截止），已于 2026-09-19 删除——**别再用它生成的旧文件**。
+**工具不支持 Skill 机制时**：把技能正文（`SKILL.md` + `references/`）直接拷进该工具的规则文件 / 项目根目录的 `AGENTS.md`。
 
 ## 简介
 
@@ -140,16 +77,17 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 $env:USERPROFILE\.claude\
 | 🧭 **入口** | `playbook` | **技能地图 + 流程路由**：按当前流程与状态把你指到执行技能；找不着北先读它 |
 | 🧠 **方案** | `plan` | 方案全生命周期一个入口：讨论落盘 `Plans/` 生成待执行方案 → 逐 Phase 执行开发 → 核对闭环后归档；三阶段细则在技能内 `references/讨论·执行·锁定.md` |
 | 📝 **提交** | `generate-commit` | 生成中文 commit message，**提交后先做「推送前核验」再推送**（核验四项：测试 / 变异 / 影响面 / 跳过清单；细则见技能内 `references/门禁核验.md`） |
-| 🌿 **分支** | `create-requirement-branch` | 一条龙脚本 `scripts/create-branch.sh` 一次跑完：建 `{id后4位}-{标题截取}` 分支与 worktree（原仓旁边同级）→ 装依赖 → 起本地服务（调工作区 `dev` 指令托管，端口=需求id后4位），agent 只调用不判断，产出物是**一行 `cd` 进入路径**；细则见技能内 `references/本地服务.md` |
+| 🌿 **分支** | `create-requirement-branch` | 一条龙脚本（**由工作区配置 `脚本 › 建需求分支` 指定，技能不携带脚本**）一次跑完：建 `dev/{端前缀}{id后4位}-{标题截取}` + `to-test/…` 两条分支与 worktree（落点读工作区配置 `layout`）→ 装依赖 → 起本地服务（调工作区 `dev` 指令托管，端口=需求id后4位），agent 只调用不判断，产出物是**一行 `cd` 进入路径**；细则见技能内 `references/本地服务.md` |
 | 🌿 **分支收尾** | `branch-merge-status` / `cleanup-requirement-branch` | 先**只读**盘点分支合入四类状态（已进生产 / 只进测试线 / 未合入 / **空壳分支**），再**只清「已进生产且非空壳」**的分支：本地开发分支 + 本地 To-test + 远程两者 + pm2 服务 + worktree 目录；清理脚本默认 dry-run，先列清单等你确认 |
 | 🧩 **需求拆解** | `requirement-breakdown` | 开发前的需求理解 + **开工定级**：功能点 + 边界/歧义/待确认/验收标准，并按硬规则算出**档位 + 门禁清单 + 缺口清单**（六维评分 + 一票升级清单）；不改代码；细则见技能内 `references/定级规则.md` |
 | 🔀 **冲突** | `resolve-merge-conflict` | 本地与远程冲突时：fetch 对照 + 手改修改分支；禁止合入对方/测试分支，禁止整树覆盖 |
-| 🔍 **代码审查** | `full-code-review` | 智能分级审查（L0–L3）+ 改后收尾（影响面清单与回归方法，**用户提出才做**）；只审不代改（**5 维标准内置**，L3 派 5 个子代理，重档 6 个）；**独立按需动作，默认不主动跑**（第 33 轮） |
+| 🔍 **代码审查** | `full-code-review` | 智能分级审查（L0–L3）+ 改后收尾（影响面清单与回归方法，**用户提出才做**）；**子代理只审不代改，主代理按 `开发中规范` Part F 直接修低风险项**（补测试 / 注释 / 文档 / 不改行为的整理）（**6 维标准内置**：共用 4 维 + 分端 1 维，前端＝影响面与回归 / 后端＝数据一致性与接口契约；先判端再选维度，全栈或重档 6 个）；**改完自主按风险判要不要审，汇报必须写明是否按规范审查过**（第 33 轮） |
 | 🖥️ **界面审查** | `ui-review-pipeline` | 界面 UI&UX 审查，**两段式**：审查段产出**可视化优化清单**（有哪些问题 / file:line 定位 / 怎样改进）后**必停**；用户审查通过才进修复段（按批准范围修复 → 前后像素证据 → 逐页终验，改进后结果如何；4 个社区 skill 收编内置）；**清单与修复之间必然断连，未经批准不修** |
 | 🧰 **HTML工具集** | `agent-html-skills` | 单文件 HTML 产物工具集（19 子技能，f-labs-io 收编，MIT）：原型 / 多方案对比 / 交互 playground / 脑图 / 架构图·ER 图·SVG / 数据浏览器 / 研究报告 / 幻灯片 / 时间线 / 测试清单 / 双向反馈（页面操作回传 agent，需 Node） |
 | 🧭 **调出画面** | `visual-route-memory` | 视觉路径记忆（**只记手法不记结果**）：把进入状态、最短入口、模块 / 按钮 / 点击步骤、取证设置分层记到工作区 `Docs/视觉路径卡/`（索引 + 一画面一文件，按需只读命中的那个，不撑上下文），下次直接复用；载体不限浏览器 |
 | 🧭 **无头浏览器** | `agent-browser` | 命令级无头浏览器（Vercel Labs 开源 CLI）：`snapshot` 给引用、一条命令一步动作；用于一次性页面验收 / 排查取证 / 抓请求体 / a11y 与性能指标；**不替代单测、不进 CI**；**新坑与新手法回写技能 §7「实测坑位」**，跨项目共享 |
 | 🧪 **类人测试** | `human-like-testing` | 有头浏览器像人一样自测验收：看页面→取证→定位→最小修复→重测；读工作区「测试环境卡」，证据链交付 |
+| 📝 **总结** | `summarize-work` | **「总结」唯一入口**：一次挂载三类沉淀——日报素材（装了公司库 report-pipeline 才做）+ 知识沉淀 + API 快照（有接口调用才落），三路各自回执；不绑日报批次 |
 | 🎯 **TAPD 需求** | `tapd-requirement-writing` | 在 TAPD 写/重整需求：五段式文案（问题/需求/功能变更/验收标准/备注）、按功能拆粒度、处理人规则、作废并入旧需求、正文内嵌图片 |
 
 ## 工作流概览
@@ -196,6 +134,7 @@ agent-skills/
 ├── linting-the-wiki/             # kb-skills：知识库体检
 ├── capturing-takeaways/          # kb-skills：对话结论捞取（交互：提议→查重→确认；总结工作内容：自动落盘）
 ├── resolve-merge-conflict/       # 手动解决合并冲突（禁止覆盖）
+├── summarize-work/               # 总结：日报素材 + 知识沉淀 + API 快照 三路条件挂载
 ├── record-change-log/            # 改动/问题沉淀：短记 Logs/ + 长记 Blogs/
 ├── record-development-blog/      # 兼容壳：已并入 record-change-log
 ├── development-guardrails/       # 开发中规范
@@ -217,8 +156,6 @@ agent-skills/
 ├── tapd-requirement-writing/     # TAPD：写/重整需求（文案结构 + 操作要点）
 ├── tapd-todo-query/              # 取数：TAPD 待办需求与状态核对
 ├── playbook/                     # 入口：技能地图 + 流程路由（名字固定不改）
-├── install.sh                    # 安装/更新（macOS / Linux）：默认软链接挂进技能目录
-├── install.ps1                   # 安装/更新（Windows PowerShell）：默认用目录联接，行为同 install.sh
 └── README.md
 ```
 
@@ -226,81 +163,26 @@ agent-skills/
 
 ## 安装与使用
 
-### 前提条件
-
-- 已安装 [Claude Code](https://claude.ai/code)（Anthropic 官方 CLI Agent）
-
-### 安装
-
-#### 先克隆到任意目录（**不要直接克隆进技能目录**）
+前提：已安装 [Claude Code](https://claude.ai/code)（或任一支持 Skills 的工具）。**别把仓库整个 clone 进技能目录**——工具只认 `<技能目录>/<技能名>/SKILL.md`，多套一层就扫不到，所以克隆到任意其它目录，再逐技能软链进去：
 
 ```bash
 git clone https://github.com/planarcat/agent-skills.git ~/Documents/agent-skills
 cd ~/Documents/agent-skills
+mkdir -p ~/.claude/skills                                             # 目录必须先存在
+for d in */; do [ -f "${d}SKILL.md" ] && ln -s "$PWD/${d%/}" ~/.claude/skills/"${d%/}"; done
+ln -s "$PWD/plan" ~/.claude/skills/plan                               # 或点名装几个
 ```
 
-> ⚠️ 别用 `git clone ... ~/.claude/skills/agent-skills`。技能都在本仓库**顶层**，而工具要求
-> `<技能目录>/<技能名>/SKILL.md`——直接克隆进去会多套一层 `agent-skills/`，技能不会被发现。
-
-#### 然后用安装脚本装进工具技能目录
-
-```bash
-./install.sh ~/.claude/skills         # 装到该目录（默认软链接），并记住它
-./install.sh                          # 以后：更新到所有记住过的目录
-./install.sh --group report ~/.claude/skills   # 只装某一组（report / query / tapd / plan / dev / journal，自动带上 playbook）
-./install.sh ~/.claude/skills report-pipeline report-writer   # 只装点名的那几个
-./install.sh --copy ~/.claude/skills  # 不用软链接、退回拷贝模式
-./install.sh --targets                # 看记住哪些目录、是否还存在
-./install.sh --forget ~/.claude/skills # 忘掉一个目录（不删已装文件）
-./install.sh --prune                  # 清理指向本仓库但已失效的软链接
-./install.sh --list                   # 列出所有技能与分组，不安装
-```
-
-> **技能目录必须先存在**：本工具不替你创建（`mkdir -p ~/.claude/skills` 是你的事）。给了不存在的路径只会提示并跳过。
-
-装完的技能目录长这样（软链接模式：每个技能是指向仓库的快捷方式）：
+装完的技能目录长这样（每个技能是指向仓库的快捷方式）：
 
 ```
 ~/.claude/skills/
-├── playbook -> ~/agent-skills/playbook            # 入口：技能地图 + 流程路由
-├── report-pipeline -> ~/agent-skills/report-pipeline
-├── report-draft-filter -> ~/agent-skills/report-draft-filter
-├── report-writer -> ~/agent-skills/report-writer
+├── playbook -> ~/Documents/agent-skills/playbook   # 入口：技能地图 + 流程路由
+├── plan -> ~/Documents/agent-skills/plan
 └── ...（其余技能）
 ```
 
-> 软链接的好处：`git pull` 后技能**立刻**是新版，不必重跑安装。代价：仓库里**新增**技能时要跑一次 `./install.sh` 才会挂上去。
-
-#### Windows（PowerShell）
-
-**PowerShell 不认 `.sh`**——直接 `./install.sh` 什么都不会发生。用同目录的 `install.ps1`（行为与 `install.sh` 一致）：
-
-```powershell
-cd C:\Users\<你>\Documents\Workspace\agent-skills
-
-# 首次：装到该目录并记住（默认用「目录联接」Junction，不需要管理员）
-powershell -ExecutionPolicy Bypass -File .\install.ps1 $env:USERPROFILE\.claude\skills
-
-# 以后：更新所有记住过的目录
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-```
-
-- Windows 上的技能目录：`%USERPROFILE%\.claude\skills`、`%USERPROFILE%\.workbuddy\skills` 等（同 mac，只是换成用户主目录）。
-- 链接形式用 **Junction（目录联接）**，普通用户即可创建；若本机策略不允许，脚本会**自动降级为拷贝**并提示（想固定拷加 `-Copy`）。
-- 其余参数与 `install.sh` 对应：`-Targets` / `-Forget <目录>` / `-List` / `-Lint` / `-Group report` / `-NoEntry` / `-Prune` / `-PruneBak`。
-- 也可以用 **Git Bash**：`bash install.sh`（参数与 mac 一致）。
-
-#### 手动装（不用脚本）
-
-```bash
-cp -R report-pipeline report-draft-filter report-writer ~/.claude/skills/   # macOS / Linux
-```
-
-```powershell
-# Windows
-$dst = "$env:USERPROFILE\.claude\skills"
-'report-pipeline','report-draft-filter','report-writer' | ForEach-Object { Copy-Item -Recurse $_ "$dst\$_" -Force }
-```
+> **软链 vs 拷贝**：软链模式下 `git pull` 后技能**立刻**是新版，不必重装；仓库**新增**技能时补一条 `ln -s`。拷贝（`cp -R <技能名> ~/.claude/skills/`）则每次 pull 后要重新拷。装完**重启工具**才生效——技能名和描述是启动时读入的，之后改描述也要重启；只改正文不用重启。
 
 #### Cursor（全局约束 — 推荐）
 
@@ -316,6 +198,7 @@ Cursor **没有**全局 `.mdc` rule 目录（`~/.cursor/rules/` 不生效）。�
 
 Part A（任何修改）：必要处补注释，自解释代码不注释，清理失效注释。
 Part B（问题仍在 / 改完未修好 / 缺运行证据需调试）：先加静默埋点，复现结束只输出一份 [DEBUG:slug] REPORT，修完删除埋点。
+Part F（已有审查结论要落地）：补测试 / 注释 / 文档 / 不改运行时行为的整理直接改，不问；改行为的仍先报后问。
 ```
 
 User Rules 是纯文本、**始终注入每次对话**，不依赖 Agent 主动 Read skill。这是全局约束的唯一可靠方式。
@@ -397,9 +280,9 @@ Claude Code 会自动发现并加载 `SKILL.md` 文件中定义的技能。技�
 
 **开发规范：自动推送是硬性要求、不是建议（2026-11-13 口径）：commit 照常，闭环即必须推，不问要不要推、不设次数上限。** 任务/阶段做完照常本地 `git commit`；**形成较完整功能后**由 agent 自行判定，先做「推送前核验」→ 通过后合入本地 **To-test** → **更新本地 test 分支并把 To-test 真实合入本地 test 分支（不推 test 远程）** → 合入完成后才**推 To-test**；**dev 照常推、不受该步约束**（不问要不要推）。**闭环必须推、不设次数上限**，由 agent 自行判定时机；攒推 / 等口令 / 建议用户推一律禁止。细则见 `generate-commit` 的「自动推送时机」。**主分支 / 测试分支禁止直推**（只允许 PR/MR）、**不 `--force`**；仓库文档另有规定按文档走。落地在 `playbook`（开发规范）、`plan`（执行阶段收尾）、`generate-commit`（推送规则）、`create-requirement-branch`（分支用途）。
 
-**建完下一步：需求拆解（`requirement-breakdown`）。** 拆功能点 + 边界/歧义/待确认/验收标准，并**按硬规则算出开工档位**（六维评分 + 一票升级清单 → 档位 + 门禁清单 + **缺口清单**），一次端给你过目放行；不改代码。建完分支也可顺手给**已有**测试目录上锁（`scripts/lock-tests.sh`，仓里没有 `__tests__/` 就不锁）。
+**建完下一步：需求拆解（`requirement-breakdown`）。** 拆功能点 + 边界/歧义/待确认/验收标准，并**按硬规则算出开工档位**（六维评分 + 一票升级清单 → 档位 + 门禁清单 + **缺口清单**），一次端给你过目放行；不改代码。建完分支也可顺手给**已有**测试目录上锁（**工作区配置 `脚本` 节指定的上锁 / 解锁脚本**，技能不携带；仓里没有 `__tests__/` 就不锁）。
 
-**本地服务随分支走**：需求分支建完即由工作区 `dev` 指令托管启动（实现源 `ops/svc.sh`，端口 = 需求id后4位，如 U-2998 → 2998；细则见 `create-requirement-branch/references/本地服务.md`）——「服务器地址 / 关服务」随时说一声即可（`dev` / `stop` / `del` / `list`），你也能 `pm2 ls` 自查。
+**本地服务随分支走**：需求分支建完即由工作区 `dev` 指令托管启动（实现源 `指令/ops/svc.sh`，端口 = 需求id后4位，如 U-2998 → 2998；细则见 `create-requirement-branch/references/本地服务.md`）——「服务器地址 / 关服务」随时说一声即可（`dev` / `stop` / `del` / `list`），你也能 `pm2 ls` 自查。
 
 **分支用完了要回收**——说「检查分支合入情况」进 `branch-merge-status`（**只读**）：逐条判定**已进生产 / 只进测试线 / 未合入 / 空壳分支**四类（空壳 = 从基线拉下来后一行没改，"未进生产 = 0"容易把空壳误当成已合入），顺带报双向分叉、worktree↔分支、pm2、开放 MR。说「清理 <需求号>」进 `cleanup-requirement-branch`：**只清已进生产且非空壳的分支**，范围含本地开发分支、本地 To-test、远程两者、pm2 服务与 worktree 目录；脚本默认 **dry-run**，先列清单、确认范围（默认问一句"含不含远程分支"）才真删，脏 worktree / 删不掉 / 远程报错一律停下问。
 
@@ -420,18 +303,21 @@ Claude Code 会自动发现并加载 `SKILL.md` 文件中定义的技能。技�
 |---|---|
 | **User Rules** | 强制「先 Read development-guardrails」 |
 | **Skill description** | 匹配改代码/调试/修复等任务，提示必须 Read |
-| **Skill 正文** | 改代码前硬约束（6 条）+ Part A 注释 + Part B 调试埋点细则 |
+| **Skill 正文** | 改代码前硬约束（7 条）+ Part A 注释 + Part B 调试埋点 + Part D 交付取证 + Part E 长输出 + Part F 审查后处置 |
 
-- **改代码前硬约束（6 条，任何时候生效）**：1-3 角色与测试边界（测试与实现分离 / 不为过测改测试 / 测试目录默认禁改）、4 平台边界、5 语言与文件类型（TS 仓新文件一律 `.ts`/`.tsx`）、6 身份守卫（多会话并行写共享面前核对需求 id）
+- **改代码前硬约束（7 条，任何时候生效）**：1-3 角色与测试边界（测试与实现分离 / 不为过测改测试 / 测试目录默认禁改）、4 平台边界、5 语言与文件类型（TS 仓新文件一律 `.ts`/`.tsx`）、6 身份守卫（多会话并行写共享面前核对需求 id）、7 分支纪律（只在 dev 分支写代码）
 - **Part A 代码注释守卫**：任何代码修改
 - **Part B 问题调试控制台埋点**：问题未完整解决或缺少运行时证据时，复现全程静默采集，完成后统一输出一份诊断报告
+- **Part D 交付取证（改完不等于验完）**：合线后 / 置「已解决」前 / 被点名复验 / 当天收尾——先有一条别人能照着复现的现场结论（在哪 + 怎么操作 + 看到什么），本机用例全绿不算验过
+- **Part E 向用户输出（长输出铁律，2026-11-24）**：不看场景——内容长、或属于用户要复制走的成品文案 → 写成文档并自动打开，对话里只留结论与路径（见上文「向用户交付」）
+- **Part F 审查后处置（2026-11-24）**：已有审查结论要落地时，**不改运行时行为**的低风险项（补测试用例 / 注释用词 / 与代码不符的文档 / 无用导入与死代码 / 命名一致性 / lint 格式）直接改、不问；会改行为或公共契约的仍先报后问
 
 #### 8. 代码审查与改后收尾（full-code-review）
 
 说出以下任一关键词即可触发：
 
 - **审查**："审查一下"、"全面审查"、"快速看一下"、"提交前检查"、"full review"——智能分级 L0–L3，**5 个维度标准内置**（通用 / 静默失败 / 类型契约 / **测试质量** / 影响面与回归）；通用代理另带**注释、简化**两份附加清单（不再单独占子代理）。**L3 派 5 个子代理**（重档把「测试质量」拆成覆盖 / 变异两个 → 6 个）
-- **改后收尾**："影响面"、"回归测试"、"测什么"、"改动范围"——**用户提出时才做**（**第 33 轮起不再默认附带** —— 审查是独立按需动作，不挂在每次改动后面）交付影响面清单与必测/建议测回归方法（GitNexus MCP 优先）；原 `change-impact-regression` 已并入本技能（2026-10-13）
+- **改后收尾**："影响面"、"回归测试"、"测什么"、"改动范围"——**用户提出或 agent 按第 0 步判定命中风险时才做**（不再默认附带；改完代码必须汇报是否按规范审查过）交付影响面清单与必测/建议测回归方法（GitNexus MCP 优先）；原 `change-impact-regression` 已并入本技能（2026-10-13）
 
 与 guardrails **分工**：guardrails 管改中与调试；本技能影响面回归维管改后防间接漂移。
 
@@ -505,13 +391,13 @@ Copy-Item -Recurse human-like-testing $env:USERPROFILE\.cursor\skills\human-like
 
 | 技能 | 管什么 | 触发示例 | 落盘 |
 |:---|:---|:---|:---|
-| `report-pipeline` | 采集与共写：阶段完成即更新共享日报里自己会话的块 | 「记一下」「总结工作」「整理今天的工作」 | `<工作区根>/Reports/daily_work/YYYY-MM-DD/【需求id_需求标题】.md` |
+| `report-pipeline` | 采集与共写：阶段完成即更新共享日报里自己会话的块 | 「记一下」「总结工作」「整理今天的工作」 | `<工作区根>/工作汇报/YYYY-MM-DD/【需求id_需求标题】.md` |
 | `report-draft-filter` | 分拣：口语化小结去噪、归类成日报条目 | 「这些哪些该写」「把这段小结整理成日报」 | 同一份文件 |
 | `report-writer` | 收口：补今日总览、核对必填、红线自检（内附规范原文） | 「出日报」「检查这份汇报合不合规」 | 同一份文件（不另立成稿） |
 
 **核心规则（2026-09-22 用户口径）**：
 
-- 每个工作区每天一个**日期文件夹**：`Reports/daily_work/YYYY-MM-DD/`，按需求一份 `【需求id_需求标题】.md`；不建素材卡、不另存成稿；同需求多 agent 共写同一份文档，不需要考虑冲突的问题；只写当天文件夹、不改历史日期的文档。
+- 每个工作区每天一个**日期文件夹**：`工作汇报/YYYY-MM-DD/`，按需求一份 `【需求id_需求标题】.md`；不建素材卡、不另存成稿；同需求多 agent 共写同一份文档，不需要考虑冲突的问题；只写当天文件夹、不改历史日期的文档。
 - **以工作分支为维度**：一个分支一节；同一分支的多个会话**共同维护该分支的「工作总结」**——A 开发登录模块、D 在 A 基础上继续，两人共写登录模块节；B 修 bug、C 加强密码校验，各自维护自己的节。
 - **只更新自己的会话记录**：不重排、不删改他人内容；写入前先重读最新文件，只做局部修改。
 - **每个工作节点带时间**：工作总结、会话记录、卡点 / 异常 / 明日 / 复盘的每条都带 `[HH:MM]` 时间要素——A、D 共写同一份总结时按时间排序、归属清楚，不会写乱。
@@ -547,7 +433,7 @@ Copy-Item -Recurse human-like-testing $env:USERPROFILE\.cursor\skills\human-like
 用户说**「配置工作区」「工作区配置在哪」**，或**任何技能第一次在本工作区干活**时：
 
 - **一句话**：技能只写"怎么做"，工作区特有的"在哪、是谁、叫什么"全部放配置里
-- **配置位置**：`<工作区根>/Docs/工作区配置.md`（+ 资源目录 `Docs/工作区配置/`），**不进 git**
+- **配置位置**：`<工作区根>/工作区配置/工作区配置.md`（+ 资源目录 `Docs/工作区配置/`），**不进 git**
 - **字段八节**：仓库与端 / 服务与端口 / 落盘路径 / 人员与角色 / 外部系统 / 测试 / 规范源 / 脚本
 - **懒初始化**：开工前先读配置 → 缺哪项**只问那一项** → 要到**写回配置** → 当次就用、下次不再问
 - **这就是技能能通用的原因**：换工作区 / 换公司时技能一个字不用改，只备一份配置
