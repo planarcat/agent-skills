@@ -1,11 +1,11 @@
 ---
 name: human-like-testing
-description: "Human-like testing ONLY (no fixes): operate a real browser like a user (headed, or headless via agent-browser) — exercise scenarios, collect evidence (console/network/DOM), judge pass/fail, locate the failing layer, deliver an evidence-chain report (root causes + fix directions). Never modify code. Hybrid shells (Tauri/Electron) in scope: client WebView engine (macOS WKWebView) differs from Chromium — WebKit-sensitive changes (SVG/SMIL animation, paint server, gradients, CSS animation edge cases) must run the 双引擎验证链, not Chromium-only checks. Test accounts (lazy-init): read `testAccounts` in 工作区配置.json; missing role → ask user once, append (keep valid JSON), reuse; never guess or echo credentials. Use when user says 类人测试, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, 验证客户端界面, human-like testing, exploratory testing. Read workspace 测试环境卡 first; if absent, create one interactively. Not for writing test cases (测试用例编写), impact audits (影响面终审), or code fixes."
+description: "Human-like testing ONLY (no fixes): operate a real browser like a user (headed, or script-driven via ego-browser) — exercise scenarios, collect evidence (console/network/DOM), judge pass/fail, locate the failing layer, deliver an evidence-chain report (root causes + fix directions). Never modify code. Hybrid shells (Tauri/Electron) in scope: client WebView engine (macOS WKWebView) differs from Chromium — WebKit-sensitive changes (SVG/SMIL animation, paint server, gradients, CSS animation edge cases) must run the 双引擎验证链, not Chromium-only checks. Test accounts (lazy-init): read `testAccounts` in 工作区配置.json; missing role → ask user once, append (keep valid JSON), reuse; never guess or echo credentials. Use when user says 类人测试, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, 验证客户端界面, human-like testing, exploratory testing. Read workspace 测试环境卡 first; if absent, create one interactively. Not for writing test cases (测试用例编写), impact audits (影响面终审), or code fixes."
 ---
 
 # 类人测试（有头浏览器实时操作 + 证据链测试报告，只测不修）
 
-> **工作区配置铁律（2026-11-19 用户口径 · 先于一切动作）**：本技能用到的全部工作区特定值只从**工作区配置**读，配置可能在**仓库 `AGENTS.md` 正文**里（会自动进系统上下文），也可能在 `AGENTS.md` **指到的专门配置文件**里（有指针就按指针读）。**上下文里没有本技能需要的某项配置 → 停下来问用户要**，禁止自行搜索文件系统、禁止默认路径兜底、禁止自己找（含搜代码 / 文档 / git 历史）、自己编、自己猜；配置相关值**不对或没有 → 中断所有工作**，先问，等用户补齐再继续。本技能读取：`testAccounts`（测试账号）、`testEnv`（被测地址）、md›测试›环境卡（测试环境卡路径）。细则见 `workspace-config`（装了才读；没装按本条执行）。
+> **工作区配置铁律（2026-11-19 用户口径 · 先于一切动作）**：本技能用到的全部工作区特定值只从**工作区配置**读，配置可能在**仓库 `AGENTS.md` 正文**里（会自动进系统上下文），也可能在 `AGENTS.md` **指到的专门配置文件**里（有指针就按指针读）。**上下文里没有本技能需要的某项配置 → 停下来问用户要**，禁止自行搜索文件系统、禁止默认路径兜底、禁止自己找（含搜代码 / 文档 / git 历史）、自己编、自己猜；配置相关值**不对或没有 → 中断所有工作**，先问，等用户补齐再继续。本技能读取：`testAccounts`（测试账号）、`testEnv`（被测地址）、`devServers`（开发服务器地址，起服务前按序探测）、md›测试›环境卡（测试环境卡路径）。细则见 `workspace-config`（装了才读；没装按本条执行）。
 
 一句话定位：Agent **像真实用户一样**操作有头浏览器——边看边点、逐场景测试、取证、判定通过/不通过；发现问题**停在报告**（含疑似根因与修复建议方向），**不改任何代码**。交付的是**证据链测试报告**，不是口头保证。
 
@@ -23,7 +23,7 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 | 改完代码出影响面与回归清单 | 代码审查（影响面与回归） |
 | 看完报告后要改：原因分析、修改方案 | 改动建议 / 方案（讨论阶段） |
 | **把目标画面调出来 / 截图**（到画面之前） | `视觉路径记忆`（`visual-route-memory`）：装了就先查卡复用进入状态 + 走最短路径；没装不影响 |
-| **像人一样操作页面，测试并出报告** | **本 skill**（执行层默认 `agent-browser` 无头驱动，复杂手法回退 Playwright 常驻模式） |
+| **像人一样操作页面，测试并出报告** | **本 skill**（执行层默认 `ego-browser` 脚本驱动，复杂手法回退 Playwright 常驻模式） |
 | 测试中调到的接口要留证 / 以后做 mock | `接口快照`（`api-snapshot`）：按它落盘请求+响应（脱敏、追加版本） |
 
 ---
@@ -40,7 +40,7 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 
 ```markdown
 ## 测试环境卡
-- 启动：<起 dev 的命令与前置条件>
+- 启动：<起 dev 的命令与前置条件；**起之前先按「第 0.2 步」查本机 → 共享开发服务器，都没有才起**>
 - 地址：<dev URL / 应用启动方式>
 - 登录与凭据：
   - 方式：<表单 / SSO / 短信验证码 / 扫码>
@@ -53,13 +53,30 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 - 复用工具：<常驻浏览器指令服务地址 / profile 目录 / 无 —— 见 `references/常驻浏览器.md`>
 ```
 
+## 第 0.2 步：要起服务时，先查、后起（2026-12-02 用户口径 · 硬规则）
+
+需要服务器来测时，**不许上来就自己启**。按 `工作区配置.json › devServers.list` 的**顺序**走完三步，命中即停：
+
+| 顺位 | 查什么 | 怎么查 | 命中后 |
+|:--|:--|:--|:--|
+| 1 | **本机是不是已经在跑** | 工作区 `list` 指令（pm2 在册进程 + 实际端口 + 访问地址）；再 `lsof -nP -iTCP:<port> -sTCP:LISTEN` 或端口 curl 兜底 | 直接用它测，**不重启、不重装** |
+| 2 | **共享开发服务器上该需求是不是已经起好** | 按该需求的 dev 端口拼地址探活（`<url>:<port>`，端口规则读 `devPorts`；json `probeBy` 写 `path` 就按 `pathPattern` 拼） | 用它测，**不在本机重复起** |
+| 3 | **都没有** | 才自己起（工作区 `dev <需求id后4位>`，或按环境卡「启动」项） | — |
+
+**四条纪律**：
+
+1. **顺序不可跳**：本机 → 共享开发服务器 → 自己起。第 2 步没查完就 `dev`，就是本条要治的毛病。
+2. **探活绕开终端代理**：`HTTP_PROXY` 会把内网 / Tailscale 地址一律变成 `502 upstream connect failed`（看着像服务挂了，其实是代理连不上）→ `curl --noproxy '*' "<url>"`，或把该网段加进 `NO_PROXY`；见到 502 先判代理，再判服务。
+3. **共用服务器的版本要对得上本次代码**：命中共享服务器后照样过第 0.5 步（源码搜得到本次新增符号）。**对不上＝没命中**，回本机起——拿那边的旧版本判「修复没生效」是假结论。
+4. **地址 / 端口只从配置读**：`devServers` 缺键、`testEnv` 缺值、端口算不出来 → 停下问用户，不猜、不默认 `localhost:5173`；自己编一个地址去测＝结论无效。
+
 ## 第 0.5 步：先确认被测页面跑的是**这次改的代码**（没确认就别下结论）
 
 最高频的假结论来源：页面打开的是测试环境域名 / 别的 worktree，「修复没生效」其实是你在测旧代码。开测前 30 秒做四次校验，任一不过就先解决环境再测：
 
 | # | 校验 | 怎么查 |
 |:--|:--|:--|
-| 1 | 页面地址是**本地 dev 端口**（不是测试环境域名） | 看地址栏；需求 worktree 的端口规则读工作区配置 |
+| 1 | 页面地址是**本地 dev 端口或共享开发服务器上本次需求的地址**（不是测试环境域名） | 看地址栏；本机端口 / 共享服务器地址按工作区配置与第 0.2 步的探测结果 |
 | 2 | dev server 服务的是**当前 worktree** | 查进程工作目录 / 启动参数里的 `cd` 目标，不看 pm2 表格的 cwd 字段（它常显示启动时的目录） |
 | 3 | 页面加载的源码**含本次新增符号** | `curl http://localhost:<port>/src/<改过的文件>` 后 grep 新函数名 / 新文案 |
 | 4 | 改完文件页面确实变了 | 保存后看 HMR 是否热更（不必重启浏览器）；没热更就刷新页面再看 |
@@ -121,41 +138,63 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 |:---|:---|:---|
 | snapshot（可访问性树） | 主眼：每步操作前后看结构 | 主通道，文本快照优先于截图 |
 | screenshot | 视觉专用：画布内容、布局错位、图片图表 | **禁止只靠截图判数据归属** |
-| console_messages | 报错、警告、未捕获 rejection | 每个场景取证必查 |
-| network_requests | 响应体对不对、到达顺序、旧请求是否取消 | 每个场景取证必查 |
-| evaluate | 读 DOM 文本/属性、JS 状态，精确断言 | **数据归属一律 DOM 断言** |
+| console（`page.events()` 的 Runtime 事件） | 报错、警告、未捕获 rejection | 每个场景取证必查；先 `egoAutomated.disable` + `Runtime.enable` 才有 |
+| network（`page.events()` 的 Network 事件） | 响应体对不对、到达顺序、旧请求是否取消 | 每个场景取证必查；先 `Network.enable` 才有 |
+| `page.evaluate()` | 读 DOM 文本/属性、JS 状态，精确断言 | **数据归属一律 DOM 断言** |
 
 - 等条件不 sleep：用条件等待，断言前确认相关响应已真正到达（防假绿）
 
 ---
 
-## 执行层选型：agent-browser 还是 Playwright（2026-11-13 用户口径）
+## 执行层选型：ego-browser 还是 Playwright（2026-12-02）
 
-本 skill 的**目的不变**（类人探索 + 证据链报告），但执行层现在有两条路，**默认走第一条**：
+> **不要用 `agent-browser`：2026-12-02 起停用，CLI 不可用。** 看到历史文档里的 `agent-browser …` 命令，一律按本节的 ego-browser 写法重写，别照抄执行。
+
+本 skill 的**目的不变**（类人探索 + 证据链报告），执行层有两条路，**默认走第一条**：
 
 | 情况 | 执行层 |
 |:---|:---|
-| 一次性「点一遍、取证、出结论」；跑完就结束 | **`agent-browser`**（全局 CLI，命令级驱动 headless Chrome，不写脚本、不往仓里加依赖） |
+| 一次性「点一遍、取证、出结论」；跑完就结束 | **`ego-browser`**（本机 Chromium 外壳 + `ego-browser nodejs` 脚本驱动，不往仓里加依赖） |
 | 需要固定复杂手法（粘贴上传 / 拖拽 / 精确定时）、多步脚本化、要复用登录态跑多轮 | Playwright 常驻模式（下一节） |
 | 要可重复跑、带断言的门禁 | 两者都不用 → Vitest（组件级）或明确向用户申请 |
 | 混合壳的 WebKit 引擎验证（壳真值 / WebKit 敏感特性交付门禁） | 上面三条全是 Chromium，**都不适用** → 本文件「双引擎验证链」（2026-11-20 用户口径） |
 
-**agent-browser 核心循环**：`open → snapshot -i → click @eN → snapshot -i`；ref 会随导航/DOM 变化失效，每次动作后重新快照。**每条命令带 `--session`**（详见 `agent-browser` 技能）。
+**动手前先跑 `ego-browser skill`**，按它打印的当版指南写脚本（版本会变；下面写法以 v2.2.1 / CLI 0.6.4.23 为基线，冲突时以 CLI 输出为准）。
 
-**硬边界**：不做断言框架、无并行 / 报告、不进 CI / `pnpm check`，也**不要**把它或 `@playwright/test` 装进项目仓。
+**核心模型**（脚本驱动，既不是「一条命令一步」的 CLI，也不是 Playwright）：
 
-**已踩过的坑（0.43.0 实测，直接背下来）**：
+```bash
+ego-browser nodejs <<'EOF'
+const task = await taskSpace("验证 <需求> 的 <场景>");
+const page = task.page("p1");
+await page.goto("http://127.0.0.1:<port>/<route>");
+console.log(await page.snapshot());
+EOF
+```
 
-1. **ant-design RangePicker 驱动不了**：`fill` 对受控 input 无效、点开后键盘输入被面板抢焦点、`Control+a` / `Meta+a` 都清不掉。→ 用 `evaluate` 点预设项（`.ant-picker-presets li`）或点 `.ant-picker-cell[title="2026-01-01"]`；更省的是跳过 UI 造数，直接 `evaluate` fetch 同一接口确认数据分布。
-2. **禁用按钮上的 antd Tooltip 不响应 hover / mouse move**。→ `evaluate` 向按钮 `parentElement` 派 `mouseenter` + `mouseover`，再读 `.ant-tooltip-inner`。
-3. **弹窗 DOM 残留会让后续所有点击报「被 `div.ant-modal-wrap` 覆盖」**。这是它的价值（直接告诉你被谁挡住），但业务弹窗（绑定提示 / 授权提示）要先关掉；关掉后 `display:none` 的 wrap 留在 DOM 不影响点击。
-4. **`evaluate` 在页面全局作用域执行**：同名 `const` 二次声明直接 `SyntaxError`。→ 一律包 `(()=>{ ... })()`。
-5. **`get box` 默认不是 JSON**；要坐标就用 `evaluate` 算 `getBoundingClientRect()` 中心。
-6. **列表显示 0 ≠ 后端无数据**：前端默认筛选（如「近 3 天」）会挡掉数据。→ 先 `evaluate` fetch 同 URL 换宽范围确认总数，再决定 UI 怎么改。
+- 一次脚本 = 一个 TaskSpace；Page 有永久标签 `p1/p2`；`snapshot()` 给 `@N` ref，元素操作认 `@N` / `text=...` / `loc=role:...` / `loc=css:...`
+- **一轮能连做的动作放同一个脚本**，末尾打一次 `snapshot()` 留给下一轮；别一步一次调用
+- 收尾单独一次 `task.finish({ keep: [] })`，之后不再操作 Page；要用户接手（验证码 / 扫码 / 2FA）调 `task.handOff()`
+- 只认 `TaskSpace` / `Page` / `FileChooser` / `mouse` / `keyboard` 这几套 API；不覆盖的操作用 `page.evaluate()` / `page.cdp()`
 
-**取证首选**：`network requests --json` 里的 `postData`（提交了几条、带没带 shopId 这类结论直接拿它）；`a11y` 内嵌 axe-core 可直接出无障碍 violation。
+**硬边界**：不做断言框架、无并行 / 报告、不进 CI / `pnpm check`，也**不要**把 `@playwright/test` 装进项目仓。
 
-> 完整命令速查、等待策略、坑位清单与验收流水模板：读技能 **`agent-browser`**（跨项目共享，含「实测坑位」一节）；遇到新坑、新卡点、新手法，**回写到它的「实测坑位」**，别只留在对话里。
+**已踩过的坑（ego-browser 基线，新坑记工作区 `经验与记忆/`）**：
+
+1. **不是 Playwright**：`locator()` / `getByRole()` / `expect()` / `route()` / `context()` 全没有；照着 Playwright 猜 API 必报错。
+2. **脚本跑在 Node 里**：`window` / `document` 不可用，页面内的活放 `page.evaluate()`；**每次调用是新进程**——变量不延续、不继承 shell 环境变量、不在 cwd 跑（读写的文件一律绝对路径）。
+3. **console 默认被屏蔽**（防站点检测）：要取证先 `await page.cdp("egoAutomated.disable")` 再 `Runtime.enable`，用 `page.events()` 取缓冲事件；这段期间站点又能检测到 CDP，取完即止。
+4. **network 同理**：先 `Network.enable`，再从 `page.events()` 取 `requestWillBeSent`（含 postData）/ `responseReceived`；没 enable 一条都拿不到。
+5. **snapshot 只截当前视口**：视口外只留 `[more content below the viewport: ...]`（节点被省略，不是不存在）→ 要全页用 `{ scope: "full_page" }`，别拿截断的树判「没出现」。
+6. **`task.page("p2")` 只取已存在的 Page**，不创建、句柄恒真，`if (!page)` 判不出缺失；新页用 `await task.newPage()`，现有标签看 `await task.pages()`。
+7. **下载 / 弹窗要在触发动作前挂等待**：`const d = page.waitForEvent("download")` 先挂再点；`saveAs()` 必须同一脚本里落绝对路径（round 结束临时文件就清）。
+8. **截图路径必须绝对**；`EGO_PAGE_UNRESPONSIVE` 最多重试一次，canvas 内容改用 `evaluate` 读 `toDataURL`。
+
+> antd 那几条老手法（RangePicker 驱动不了 / disabled 按钮 Tooltip 不响应 / 弹窗 DOM 残留遮挡）属**交互层经验**，换执行层后先复验再用，别当定论。
+
+**取证首选**：`page.events()` 里 `requestWillBeSent` 的 `postData`（提交了几条、带没带 shopId 直接看它）；ego-browser **不自带 axe-core 那种无障碍规则集**，别照搬旧工具口径。
+
+> 完整用法以 `ego-browser skill` 打印的当版指南为准；遇到新坑、新手法记工作区 `经验与记忆/`（一主题一份），跨项目通用的再回写本技能。
 
 ---
 
@@ -207,6 +246,40 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 | 图案有没有、位置对不对、布局错位 | **截图** | 视觉结论才用截图，并配同一画面的正常对照 |
 | 动效 / 渐变「在不在动」 | **属性两次采样差分** | 相隔采样同一 computed 属性两次（如 `strokeDashoffset` / `gradientTransform`），两次不同＝在动——可复核的布尔值，**不看截图猜**；截图只做形态目检（2026-11-20 口径，见「双引擎验证链」） |
 | 接口对不对 | 响应体 + 状态码 | 接口错＝后端/契约，UI 错＝前端，只定位不修 |
+
+## 视觉测试（原型对照 · 2026-12-02 用户口径 · 硬规则）
+
+**视觉测试 ≠ 功能测试。** 功能测试问「该出现的出现了吗」，视觉测试问「和原型长得一样吗」。用功能判据顶替视觉判据＝没测：U3562 实录——两次「视觉测试」都判通过，实际与原型差距大到返工（10 项前端遗漏一项没发现），三次都栽在同一处（拿文字 / 元素存在性当判据）。
+
+### 六条硬规则（缺一条，视觉结论作废）
+
+1. **基准是原型渲染图，不是需求文字**
+   先把 `原型设计/index.html` 按**与实况同视口**（默认 1920×1080、同 DPR）渲染成 PNG 当基准。没有基准图 ⇒ 只能出「功能测试」，报告标题不许写「视觉测试」。
+   视图口必须显式锁：ego 默认视口是窗口尺寸、DPR 常为 2（实测 1827×940×2），不锁就与原型图不可比 —— `page.cdp("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })`，改完读 `innerWidth` 确认。
+2. **先切区域，再逐区对照**
+   从原型图切区域清单（页头 / 筛选栏 / 页签行 / 表头 / 操作列 / 分页 / 弹窗 / 空态…），每区一组「原型裁片 vs 实况裁片」。禁「整体看一眼差不多」。
+   比**结构与样式**（列名、控件、间距、按钮组合、层级），**不比示例数据**——原型里的表格行是假数据，逐字比必满屏假差异。
+3. **差异写成分项，不写形容词**
+   「差距很大」不合格 ⇒ 改成「表头少 3 列（SBU / 库存 / 更新时间）｜筛选栏折成两行｜操作列缺『批量』」，每项挂区域与图号。
+4. **证据必须可判读**
+   用整页截图（ego：`screenshot({ fullPage: true })`），不是仅视口；截前清掉全局弹窗，关不掉的区域标 `Unverified`，**不许算通过**。被遮挡 / 截断 / 只拍局部的图，不能作为通过依据。
+5. **数据来源必须自证**
+   报告写死一行：`数据来源：真实后端 <地址>` 或 `造数：<方式>`。造数（页面内 mock / 请求拦截 / 伪造 token）只能验视觉形态，**任何结论都不许说「功能正常」**；测前先查有没有 mock 补丁在生效。
+6. **覆盖度对账，缺项即不通过**
+   任务卡 N 项改动 ⇒ 报告必须有 N 行区域结论；行数不一致＝漏测。未覆盖项单独列，不许默认通过。
+
+### 判据与结论口径
+
+| 结论 | 含义 |
+|:--|:--|
+| ✅ 一致 | 该区域与原型无可见差异（有裁片对照） |
+| ⚠️ 偏差 | 结构在，样式 / 间距 / 文案有差（写明差在哪、差多少） |
+| ❌ 缺失 | 原型有、实况没有（写清缺什么） |
+| ❓ Unverified | 看不清 / 被遮挡 / 无数据，无法判 |
+
+差异分级：**P0 结构缺失**（功能级缺件）· **P1 布局错位**（折行、错位、溢出、层级压盖）· **P2 样式偏差**（间距、字号、颜色、圆角）。
+
+🔴 **禁**：`逐项核对通过` / `整体符合预期` / `视觉无明显问题` —— 无证据的自评，一律改写成区域对照表。
 
 ## 稳定性条款
 
@@ -264,6 +337,14 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 | <场景1> | <判据> | ✅ 通过（复测 N 次） | |
 | <场景2> | <判据> | ❌ 不通过（复现 M/2 次） | 详见问题记录 |
 
+## 视觉对照（有原型才填；没填＝本题不算视觉测试）
+- 基准：`<原型 index.html 路径>` ｜ 视口 1920×1080 ｜ 基准图 `screenshots/base-*.png`
+- 数据来源：真实后端 `<地址>` ／ 造数（`<方式>`，只能验形态）
+
+| 区域 | 原型 | 实况 | 结论 | 差异（P0/P1/P2） | 图号 |
+|:---|:---|:---|:---|:---|:---|
+| <页签行> | 4 页签 | 3 页签 | ❌ 缺失 | P0 缺「退货入库」 | P-03 / R-03 |
+
 ## 问题记录（每个不通过场景一份）
 ### 问题 N：<一句话现象>
 - 操作路径：<怎么点出来的>
@@ -285,10 +366,15 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 ## 质量检查（收尾自检）
 
 - [ ] 环境卡已读（或已现场生成）
-- [ ] **被测页面确认加载的是当前分支 / worktree 代码**（地址是本地端口 + 源码能搜到新符号，见第 0.5 步）
+- [ ] **起服务前已按 `devServers` 顺序查过**（本机在跑 → 共享开发服务器已起该需求 → 才自己起），没跳过任何一档
+- [ ] **被测页面确认加载的是当前分支 / worktree 代码**（本地端口或共享服务器上本次需求的地址 + 源码能搜到新符号，见第 0.5 步）
 - [ ] 每个场景判据先于测试
 - [ ] 三件套取证完整，缺一未下结论（console 每个场景都要看一眼，不是只看一次）
 - [ ] 数据归属用 DOM 断言；入参 / 条数类结论有请求体留证
+- [ ] **视觉部分有原型基准图且同视口**（无基准图 → 报告不许称「视觉测试」）
+- [ ] **每张「通过」证据图可判读**（整页、无弹窗遮挡、非仅局部）
+- [ ] **数据来源已写明**（真实后端 / 造数），造数项没被当成功能通过
+- [ ] 视觉区域结论数与任务改动项数对得上（缺项已单列）
 - [ ] 未通过场景已复测确认非偶发；通过场景至少走过一次反向 / 重复路径（不只一遍正向）
 - [ ] 探索性测试已在报告标注，并列出走过的路径
 - [ ] **混合壳且涉 WebKit 敏感特性 → 双引擎验证链已跑**（至少 L1）；客户端未覆盖项已在报告标注「客户端未实测」

@@ -43,6 +43,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 | `tapdWorkspaces`（或对应需求系统的项目键） | 项目别名 → 项目 id | TAPD 待办查询、TAPD 需求撰写、需求拆解、日报撰写 |
 | `paths` | 各类产物路径：需求拆解（`requirementBreakdown`）、日报（`dailyReport`）、知识库（`knowledge`）、方案（`plans`）、改动记录（`logs`/`blogs`）、接口快照（`apiSnapshots`）、视觉路径卡目录（`visualRoutes`）、**界面原型与设计稿**（`uiPrototype`）、**长输出文档**（`outputDocs`） | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照、视觉路径记忆、界面优化设计、各技能的长输出交付（用法见 `开发中规范` Part E，本技能只登记键） |
 | `devPorts` | 端口段位 / 分配规则（可带 `_note` 写明未定端） | 创建分支（起服务）、类人测试 |
+| `devServers` | **开发服务器地址，有序数组**：`list[]` 每项 `name` / `scope`（`local` \| `shared`）/ `url` / `desc`（可带 `lanUrls`）；`probeBy`（`port` \| `path`）+ `pathPattern`。**第 1 项写本机、后面写共享开发服务器**——起服务前按序查：本机在跑 → 共享服务器已起该需求 → 都没有才自己起 | 类人测试、自测验收、任何需要起服务来测的技能 |
 | `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人测试、测试用例编写、需求拆解（接口查证） |
 | `testEnv` | **端前缀** → 测试环境访问地址（`web`；`null`＝未提供）+ `desc` | 类人测试、自测验收、需求拆解与审查（需要提测试地址时） |
 
@@ -118,7 +119,10 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
     "_note": "<哪些节点不是项目、要跳过>"
   },
   "paths": {
-    "dailyReport": "工作汇报/",
+    "agentWorkSummary": "工作汇报/Agent工作总结素材/",
+    "dailyReport": "工作汇报/日报/",
+    "weeklyReport": "工作汇报/周报/",
+    "morningReport": "工作汇报/早报/",
     "requirementBreakdown": "需求分析/<需求段>/拆解/",
     "apiSnapshots": "Docs/API快照/",
     "visualRoutes": "Docs/视觉路径卡/",
@@ -169,6 +173,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 ## 服务与端口
 - 起服务：<指令写法；脚本在哪>
 - 端口规则：<与 json `devPorts` 对应，说明怎么算>
+- 开发服务器：**只从 json `devServers.list` 读**（有序：第 1 项本机，后面共享开发服务器）；起服务前按序查，命中即用，都没有才自己起；`probeBy` / `pathPattern` 决定怎么判「该需求已起」
 - 多网卡 / 管理口令：<说明>
 
 ## 人员与角色
@@ -205,7 +210,10 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 
 ```markdown
 ## 工作区配置
-- 日报目录：工作汇报/
+- 工作总结素材目录：工作汇报/Agent工作总结素材/
+- 日报目录：工作汇报/日报/
+- 周报目录：工作汇报/周报/
+- 每日工作早报目录：工作汇报/早报/
 - 测试环境：<地址>（账号见 <文件>）
 ```
 

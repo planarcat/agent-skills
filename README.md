@@ -85,7 +85,7 @@ tar -czf skills.tar.gz -C ~/export . # 离线 / 打包给别人
 | 🖥️ **界面审查** | `ui-review-pipeline` | 界面 UI&UX 审查，**两段式**：审查段产出**可视化优化清单**（有哪些问题 / file:line 定位 / 怎样改进）后**必停**；用户审查通过才进修复段（按批准范围修复 → 前后像素证据 → 逐页终验，改进后结果如何；4 个社区 skill 收编内置）；**清单与修复之间必然断连，未经批准不修** |
 | 🧰 **HTML工具集** | `agent-html-skills` | 单文件 HTML 产物工具集（19 子技能，f-labs-io 收编，MIT）：原型 / 多方案对比 / 交互 playground / 脑图 / 架构图·ER 图·SVG / 数据浏览器 / 研究报告 / 幻灯片 / 时间线 / 测试清单 / 双向反馈（页面操作回传 agent，需 Node） |
 | 🧭 **调出画面** | `visual-route-memory` | 视觉路径记忆（**只记手法不记结果**）：把进入状态、最短入口、模块 / 按钮 / 点击步骤、取证设置分层记到工作区 `Docs/视觉路径卡/`（索引 + 一画面一文件，按需只读命中的那个，不撑上下文），下次直接复用；载体不限浏览器 |
-| 🧭 **无头浏览器** | `agent-browser` | 命令级无头浏览器（Vercel Labs 开源 CLI）：`snapshot` 给引用、一条命令一步动作；用于一次性页面验收 / 排查取证 / 抓请求体 / a11y 与性能指标；**不替代单测、不进 CI**；**新坑与新手法回写技能 §7「实测坑位」**，跨项目共享 |
+| 🧭 **浏览器自动化** | `ego-browser`（外部 CLI） | 本机 Chromium 外壳 + `ego-browser nodejs` 脚本驱动：先 `ego-browser skill` 读当版指南，一次脚本＝一个 TaskSpace，`snapshot()` 给 `@` 引用，取证用 `page.events()`（先 enable network/runtime）；用于一次性页面验收 / 排查取证 / 抓请求体；**不是 Playwright、不替代单测、不进 CI**；**新坑 / 新手法记工作区 `经验与记忆/`** |
 | 🧪 **类人测试** | `human-like-testing` | 有头浏览器像人一样自测验收：看页面→取证→定位→最小修复→重测；读工作区「测试环境卡」，证据链交付 |
 | 📝 **总结** | `summarize-work` | **「总结」唯一入口**：一次挂载三类沉淀——日报素材（装了公司库 report-pipeline 才做）+ 知识沉淀 + API 快照（有接口调用才落），三路各自回执；不绑日报批次 |
 | 🎯 **TAPD 需求** | `tapd-requirement-writing` | 在 TAPD 写/重整需求：五段式文案（问题/需求/功能变更/验收标准/备注）、按功能拆粒度、处理人规则、作废并入旧需求、正文内嵌图片 |
@@ -143,7 +143,6 @@ agent-skills/
 ├── api-snapshot/                 # 接口快照：请求/响应落盘，供回归 diff 与 mock
 ├── test-case-authoring/          # 测试 Part A/B/C
 ├── human-like-testing/           # 类人测试：像人一样自测验收（环境卡 + 证据链）
-├── agent-browser/                # 无头浏览器：命令级页面验收与取证（实测坑位沉淀地）
 ├── visual-route-memory/         # 视觉路径记忆：只记手法（进入状态 + 最短入口 + 取证设置），经验落工作区视觉路径卡，含 references/ 模板
 ├── impact-surface-audit/         # 最终影响面审计（强触发词）
 ├── full-code-review/             # 代码审查：智能分级 L0–L3 + 影响面与回归（5 维标准内置）
