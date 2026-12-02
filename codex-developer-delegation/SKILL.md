@@ -10,9 +10,11 @@ description: >-
   tool or client it runs in — acts as the product manager (clarifying
   requirements, scoping tasks, orchestrating checks, reviewing results) and
   delegates coding and code review to Codex, except for trivial frontend UI
-  tweaks (e.g. button styles, showing/hiding an element). Enforces session-level
-  caching of Codex availability so the caller reports failures once and never
-  auto-retries until explicitly told by the user.
+  tweaks (e.g. button styles, showing/hiding an element). Persists Codex
+  unavailability across sessions in ~/.workbuddy/codex-availability-cache.json,
+  using the resume time reported in the usage-limit error (fallback: 5 hours
+  when no time is reported); once that time has passed the caller retries
+  Codex once automatically, otherwise it follows the user's chosen fallback.
 ---
 
 # 调用方（产品经理）↔ Codex（开发者）协作规范
@@ -46,28 +48,57 @@ description: >-
   - 所有后端代码与脚本开发
   - 拿不准是否算“简单前端小改动”时，默认交给 Codex。
 
-## 2. Codex 可用性状态缓存（会话级记忆，硬规则）
+## 2. Codex 可用性状态缓存（按错误给出的恢复时间复测，跨会话硬规则）
 
-在当前会话内维护一个逻辑状态变量 `codex_status` 与回退策略 `fallback_mode`：
+调用方维护 `codex_status`、`fallback_mode` 与恢复时间，并把 `unavailable` 状态**落盘到用户级缓存文件** `~/.workbuddy/codex-availability-cache.json`，跨会话、跨工具生效（目录不存在则先创建）。
+
+**额度上限类错误会直接给出可重试时间**，例如 `You've hit your usage limit. Upgrade to Pro ... or try again at Dec 2nd, 2026 9:14 AM.`。**优先把这个时间原样记下来作为缓存的到期时间**；只有错误没给出时间时，才用「失败时间 + 5 小时」兜底。示例字段：
+
+```json
+{
+  "codex_status": "unavailable",
+  "retry_after_epoch": "<用 date 命令换算得到，不要手填>",
+  "retry_after": "Dec 2nd, 2026 9:14 AM",
+  "failed_at": "2026-11-30T16:45:00+08:00",
+  "reason": "You've hit your usage limit ... try again at Dec 2nd, 2026 9:14 AM",
+  "fallback_mode": "caller-direct"
+}
+```
+
+**把错误里的时间换算成 epoch（macOS，按本地时区解析）**：
+
+```bash
+RAW="Dec 2nd, 2026 9:14 AM."  # 取 try again at 后面的时间（尾部句点可留着）
+CLEAN=$(printf '%s' "$RAW" | sed -E 's/([0-9])(st|nd|rd|th)/\1/; s/[.,]$//; s/([0-9]{2})([[:space:]]*[AP]M)$/\1:00\2/')
+RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
+```
+
+> 显式补 `:00` 是必需的：不传秒时 `date -j -f` 会沿用当前时间的秒数，导致缓存时间偏差几十秒。
 
 1. **默认状态（禁止前置探活）**：
-   - 每个新会话开始时，默认 `codex_status = available` 且环境已就绪。
+   - 缓存文件不存在、内容为空或状态为 `available` 时，视为 `codex_status = available`，环境已就绪。
+   - 若缓存文件不存在，但会话上下文/历史对话中明确记录了 Codex 不可用及其可重试时间，用上面的 `date` 命令把该时间换算成 `retry_after_epoch`（不要心算时间戳），补写缓存文件后再按下列规则判断。
    - **禁止做任何前置环境检查**：不要检查 `codex` 是否安装、不要跑 `which codex` / `codex --version`、不要检查 `mcp_config.json`、也不要提前调 `ping` 探活。
    - 遇到需要委派的开发任务时，**直接调用 `codex` 工具下发任务**。
 2. **检测不可用与立即汇报**：
    - 调用 `codex-agent` 遇到**非业务代码层面的可用性故障**——包括但不限于：订阅到期、账号鉴权/登录失效、配额耗尽、网络/代理故障、MCP 服务未连接或崩溃——立即执行：
-     1. 将本会话状态缓存为 `codex_status = unavailable`，记住失败原因。
-     2. **停下当前开发动作，先向用户汇报**：说清具体错误与原因，请用户选择：
+     1. **解析错误里的可重试时间**（`try again at <时间>`），用上面的命令换算成 `retry_after_epoch` 写入 `~/.workbuddy/codex-availability-cache.json`，同时写 `retry_after`（错误原文）、`failed_at`（当前时间，用 `date` 取）、`reason`（错误原文）与用户选定的 `fallback_mode`。错误没给时间或解析失败时，用 `date +%s` 取当前时间加 18000 秒（5 小时）作为 `retry_after_epoch`，`retry_after` 记为 `unknown, 5h fallback`。
+     2. **停下当前开发动作，先向用户汇报**：说清具体错误、可重试时间与原因，请用户选择：
         - 由用户去处理 Codex 不可用的问题；或
         - 授权当前调用方直接接手执行本次及后续开发任务。
    - **注意区分“客户端 3 分钟超时”**：部分客户端对单次阻塞 MCP 调用有 **3 分钟（`3m0s`）硬超时**，报错 `timed out after 3m0s: context deadline exceeded` **不是 Codex 故障**，不得因此标记为 `unavailable`；应改用异步工具组（`codex-start` / `codex-reply-start` / `codex-review-start` + `codex-status` + `codex-result`）执行。
-3. **处于 `unavailable` 状态时的行为**：
+3. **缓存未到期（`unavailable` 且 `now < retry_after_epoch`）**：
    - **禁止自行重试调用 `codex-agent`**（不要在后续任务里反复试探）。
    - **严格沿用用户上一次选定的方式**：
      - 如果用户已指示由当前调用方直接执行，后续开发任务也直接执行，无需再试 Codex 或重复询问。
      - 如果用户尚未决定由调用方接手，则等待用户指令。
-4. **唯一的状态刷新条件**：
-   - **只有当用户明确告知**（例如：“Codex 恢复了”、“Codex 可以用了”、“重新用 Codex 吧”）时，才将 `codex_status` 重置为 `available`，恢复正常调用 `codex-agent`。
+4. **缓存已到期（`unavailable` 且 `now >= retry_after_epoch`）**：
+   - 下次遇到需要委派的开发任务时，**直接尝试调用一次 `codex-agent`**，不必等用户开口；**用本次要委派的任务作为复测**，不要额外发探活任务。
+   - 复测成功：把缓存文件置为 `available`（或删除缓存文件），本次任务继续交给 Codex，恢复正常派活。
+   - 复测仍失败（且属于上述可用性故障）：按第 2 条解析新错误里的可重试时间并**刷新**缓存（新时间优先，没有则用当前时间 + 5 小时）；本轮**不再重试**，按 `fallback_mode` 沿用用户上次选定的方式。
+   - 复测每轮**最多一次**，禁止失败后连续重试；客户端 3 分钟超时按上述注意条款处理，不算故障。
+5. **用户明确刷新**：
+   - 用户明确告知恢复（例如：“Codex 恢复了”、“Codex 可以用了”、“重新用 Codex 吧”）时，立即清除缓存文件（或置 `available`），恢复正常使用 `codex-agent`，不受缓存时间限制。
 
 ## 3. 调用 `codex-agent` 的协作规范
 
