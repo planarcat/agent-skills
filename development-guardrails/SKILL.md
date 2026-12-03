@@ -158,7 +158,7 @@ Skill 出现在 `available_skills` **不等于**已遵守。必须按下列顺�
 
 - **开工前先 `git branch --show-current`**：不是 dev → **停手**，切回 dev（或问用户），不在当前分支上顺手改。
 - **收尾自检**：本轮 diff 若出现在 To-test worktree 里 = 违规，要移回 dev 再重新同步 To-test。
-- 与推送联动：dev 与 To-test 都推；**commit 照常；自动推送是硬性要求、不是建议：闭环即必须推**（无次数上限、不等口令、不问要不要推），闭环后由 `生成提交` 先合入 To-test，再把 To-test 真实合入本地 test 分支（不推 test 远程），完成后才推 To-test；dev 照常推、不受该步约束。
+- 与推送联动：dev 与 To-test 都推；**commit 照常；自动推送是硬性要求、不是建议：开发完即必须推（2026-12-03 口径，默认全程不询问）**（无次数上限、不等口令、不问要不要推），开发完成后由 `生成提交` 先合入 To-test，再把 To-test 真实合入本地 test 分支（不推 test 远程），完成后才推 To-test；dev 照常推、不受该步约束。
 
 # Part A：代码注释守卫
 
