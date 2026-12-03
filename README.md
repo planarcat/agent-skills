@@ -147,6 +147,7 @@ agent-skills/
 ├── impact-surface-audit/         # 最终影响面审计（强触发词）
 ├── full-code-review/             # 代码审查：智能分级 L0–L3 + 影响面与回归（5 维标准内置）
 ├── ui-review-pipeline/           # 界面审查：四阶段流水线（4 个社区 skill 收编内置）
+├── edithere/                     # 截图标注：EditHere 圈选反馈 → 改码 → 只刷受影响截图（Inginnng/EditHere 收编，含本机路径记录）
 ├── agent-html-skills/            # HTML工具集：19 个单文件 HTML 子技能（f-labs-io 收编）
 ├── report-pipeline/              # 日报：共享日报采集与共写
 ├── report-draft-filter/          # 日报：工作小结去噪分拣
