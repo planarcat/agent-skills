@@ -524,6 +524,6 @@ description: 【角色 B：汇总全部当日素材，出完整日报与周报�
 
 - `references/norm-template.md` — **通用规范模板（当前未配置规范源时的起点）**：五栏日报 + 九栏周报 + 状态中文语义默认表 + 术语白话默认表 + 提交时限 + 自检清单。正式规范以工作区配置 `规范源` 为准，本文件只在规范源缺位时经用户点头后启用。
 - `references/gather-to-draft.md` — 从「口语化工作小结」到「日报草稿」的去噪指导（哪些写、哪些剔除、真实 before/after 对照）。与 `daily-report-filter/references/gather-to-draft.md` 同源，**改一处必须同步另一处**。
-- 规范源文档：工作区配置 `规范源` 指到的规范（含 spec / SOP；灵创工作区通常指到公司库 `report-writer/references/` 下的 spec.md 与 sop-v3.md）。
+- 规范源文档：工作区配置 `规范源` 指到的规范文档（spec / SOP 等；公司库装有日报版时，其 `references/` 下的 spec 与 SOP 是常见的指向对象）。
 
 需要考核口径细节（闭环率、方案质量分、AI 使用层次证据）时，读规范源对应章节。
