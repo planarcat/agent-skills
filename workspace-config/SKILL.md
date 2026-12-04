@@ -46,6 +46,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 | `devServers` | **开发服务器地址，有序数组**：`list[]` 每项 `name` / `scope`（`local` \| `shared`）/ `url` / `desc`（可带 `lanUrls`）；`probeBy`（`port` \| `path`）+ `pathPattern`。**第 1 项写本机、后面写共享开发服务器**——起服务前按序查：本机在跑 → 共享服务器已起该需求 → 都没有才自己起 | 类人测试、自测验收、任何需要起服务来测的技能 |
 | `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人测试、测试用例编写、需求拆解（接口查证） |
 | `testEnv` | **端前缀** → 测试环境访问地址（`web`；`null`＝未提供）+ `desc` | 类人测试、自测验收、需求拆解与审查（需要提测试地址时） |
+| `deployment` | **预部署事项**：`beforeRelease`（上线前要做的事）/ `afterRelease`（上线后要做的事）/ `permissions`（要配置的权限 / 白名单）/ `notify`（要通知谁、何时发）——每项写清 `what`（做什么）+ `how`（怎么做 / 脚本路径）+ `owner`（真实姓名或 agent）+ `verify`（怎么算完成）。**缺键 → 按缺项铁律问用户，不编、不搜、不默认兜底** | 发布预检（第三步） |
 
 **不进 json、只在 md 的**（放 json 没有收益，且常变）：`人员与角色`（本人 / 主管 / 对接人）、`规范源`（规范文件位置）、`脚本`（脚本清单与调用方式）、各类**口径与纪律**。
 
@@ -153,7 +154,21 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
       "desc": "<权限档 / 用途>",
       "since": "YYYY-MM-DD"
     }
-  ]
+  ],
+  "deployment": {
+    "beforeRelease": [
+      { "what": "<上线前要做的事>", "how": "<怎么做 / 脚本路径>", "owner": "<用户|agent|真实姓名>", "verify": "<怎么算完成>" }
+    ],
+    "afterRelease": [
+      { "what": "<上线后要做的事>", "how": "<怎么做>", "owner": "<真实姓名>", "verify": "<怎么算完成>" }
+    ],
+    "permissions": [
+      { "what": "<要配置的权限 / 白名单>", "who": "<真实姓名 / 角色>", "verify": "<怎么验证>" }
+    ],
+    "notify": [
+      { "who": "<真实姓名 / 群>", "what": "<通知内容要点>", "when": "<上线前|上线后>" }
+    ]
+  }
 }
 ```
 
@@ -193,8 +208,12 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 - 验证基建：<混合壳工作区填——壳引擎（WKWebView / Chromium / WebView2）、WebKit 探针脚本路径（无头 WebKit 属性断言，类人测试「双引擎验证链」L1 用）、壳层截图通道（`screencapture -l` 的窗口定位方式）；纯 Web 工作区写「无」或省略>
 - 账号取用纪律：值在 json `testAccounts`；<是否回显 / 登录失败怎么处理 / 开号找谁>
 
+## 发布预检
+- 预部署事项：**只从 json `deployment` 读**——`beforeRelease` / `afterRelease` / `permissions` / `notify` 四类，每项带 `what` / `how` / `owner` / `verify`；缺键 → 按缺项铁律问用户，**不许从代码 / 脚本 / 历史文档里找「可能要做的事」顶替**；agent 能做的直接做，要授权 / 对外发的列清单等用户确认，上线后事项只列待办不提前执行
+- 谁负责 / 通知谁：值在 **md›人员与角色**（真实姓名）；`deployment` 里的 `owner` / `who` 写真实姓名或 agent，不写「相关同学」
+
 ## 向用户交付
-- 长输出文档目录：**只从 json `paths.outputDocs` 读**（缺键 → 按缺项铁律带建议问一次，不设默认）；技能没有固定落点的长内容 / 待取用文案落这里，写完自动打开，细则见通用库 `开发中规范` Part E
+- 长输出文档目录：**只从 json `paths.outputDocs` 读**（缺键 → 按缺项铁律带建议问一次，不设默认）；技能没有固定落点的长内容 / 待取用文案落这里，写完自动打开，细则见通用库 `开发中规范` Part E；**发布预检报告落这里**
 
 ## 规范源
 - <规范名>：<路径或「技能自带 references/xxx」>
