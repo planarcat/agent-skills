@@ -28,7 +28,7 @@ Headless (`-p`): **never**. Every branch terminates in a result.json — that's 
    - `expect` describes something with no visible UI consequence (log output, latency, DB rows, HTTP status only) → refuse with `NOT_VISUALLY_DEMONSTRABLE`. Don't be creative about indirect proxies — the caller decided wrongly that this issue is visually provable.
 2. **Write the request** to `.proof-of-fix/<issue>/request-<phase>.json` (create dirs as needed).
 3. **Run the pipeline:** `bash .claude/skills/proof-of-fix/bin/phase.sh capture .proof-of-fix/<issue>/request-<phase>.json`
-   The script validates, manages the dev server, records video + screenshot, and:
+   The script validates, health-checks the dev server (never starts one — see Rules), records video + screenshot, and:
    - machine `assert` present → it settles the verdict itself and writes result.json. Done → step 6.
    - prints `NEEDS_VISUAL_VERDICT <screenshot-path>` → step 4.
    - any failure → it already wrote an error result.json. Done → step 6.
@@ -118,6 +118,7 @@ mechanical gate.
 
 ## Rules
 
+- **The agent never starts, restarts, or kills the dev server** (2026-12-03 user rule). `ensure_server.sh` only health-checks: on exit 4 (`SERVER_NOT_RUNNING`), tell the user the `dev_cmd` / port / app dir from config.json, wait for them to start it, then rerun the capture. Same when the after phase must run code the running server hasn't picked up (HMR didn't fire, history rewrite) — ask the user to restart it, never do it yourself.
 - One Bash entry point: everything runs through `bin/phase.sh`. Don't call `record.mjs`/`compose.sh`/`finalize.py`/`variants.py` directly and don't improvise ffmpeg, ImageMagick or PIL — the script path is what guarantees an atomic result.json on every branch (crash trap included).
 - Never write/edit result.json, capture-spec.json, or anything in `deliverable/` by hand — `finalize.py` recomputes success from the artifacts; hand-written files break the sha binding and the caller's trust. That includes hand-cropping or hand-annotating screenshots: an authored highlight can point at the wrong thing, a measured one cannot.
 - A failed machine assert is final. Don't "double-check visually" to rescue it — `finalize.py` rejects that (`VERDICT_CONFLICT`) by design.

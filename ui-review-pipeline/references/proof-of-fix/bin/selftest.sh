@@ -23,6 +23,17 @@ jget() { python3 -c "import json,sys;d=json.load(open('$1'));print(d$2)"; }
 cleanup() { lsof -ti tcp:$PORT | xargs -r kill 2>/dev/null; rm -rf "$TMP"; }
 trap cleanup EXIT
 
+# 2026-12-03 用户口径：agent 不自己启动服务器，ensure_server.sh 只做健康检查。
+# selftest 里由本脚本把 demo server 起好——模拟"用户已启动"的世界状态，再跑管线。
+start_demo() {
+  (cd "$WWW" && nohup python3 -m http.server $PORT >/dev/null 2>&1 &)
+  for _ in $(seq 1 50); do
+    curl -sf -m 1 "http://localhost:$PORT/" >/dev/null 2>&1 && return 0
+    sleep 0.2
+  done
+  return 1
+}
+
 say "T1 toolchain"
 for t in node ffmpeg ffprobe magick python3 lsof curl; do check "tool $t" which "$t"; done
 
@@ -41,13 +52,14 @@ cat >"$TMP/.proof-of-fix/config.json" <<EOF
   "server_env": {}, "playwright_root": "$PW",
   "auth": {"method": "none"},
   "viewports": {"desktop": {"width": 1280, "height": 720}, "mobile": {"width": 375, "height": 667}},
-  "auto_open": false, "restart_on_after": false }
+  "auto_open": false }
 EOF
 
 req() { printf '%s' "$1" >"$TMP/req.json"; echo "$TMP/req.json"; }
 run() { (cd "$TMP" && bash "$BIN/phase.sh" capture "$TMP/req.json"); }
 
 say "T2 before-phase with machine assert (video mode)"
+check "demo server up (user-started simulation)" start_demo
 cp "$DEMO/interactive-before.html" "$WWW/index.html"
 req '{"issue":"itest","phase":"before","route":"/","steps":[{"action":"click","selector":"#save"},{"action":"waitMs","ms":400}],"expect":"Red error text: saving failed","assert":{"type":"text","text":"saving failed"},"expect_after":"Green text: Saved","assert_after":{"type":"text","text":"Saved"}}' >/dev/null
 run >/dev/null 2>&1
@@ -264,26 +276,15 @@ check "history dir created on after re-run" test -d "$TMP/.proof-of-fix/reruntes
 check "archived run kept its deliverable" bash -c "ls $TMP/.proof-of-fix/reruntest/history/*/deliverable/before-after.png >/dev/null 2>&1"
 check "baseline before/ stayed in place" test -f "$TMP/.proof-of-fix/reruntest/before/meta.json"
 
-say "REG7 server_env value is not eval'd (machinery MAJOR-4)"
-rm -f /tmp/pof-evalinj-$$
-python3 - "$TMP/.proof-of-fix/config.json" "/tmp/pof-evalinj-$$" <<'PY'
-import json, sys
-c = json.load(open(sys.argv[1]))
-c["server_env"] = {"PWN": f"$(touch {sys.argv[2]})"}
-json.dump(c, open(sys.argv[1], "w"))
-PY
+say "REG7 server not running → SERVER_NOT_RUNNING, the pipeline starts nothing (2026-12-03 user rule)"
 lsof -ti tcp:$PORT | xargs -r kill 2>/dev/null; sleep 1
-(cd "$TMP" && bash "$BIN/ensure_server.sh" before) >/dev/null 2>&1 || true
-check "command substitution in server_env did not execute" bash -c "! test -e /tmp/pof-evalinj-$$"
-rm -f /tmp/pof-evalinj-$$
-python3 - "$TMP/.proof-of-fix/config.json" <<'PY'
-import json, sys
-c = json.load(open(sys.argv[1])); c["server_env"] = {}
-json.dump(c, open(sys.argv[1], "w"))
-PY
+(cd "$TMP" && bash "$BIN/ensure_server.sh" before) >/dev/null 2>&1
+RC7=$?
+check "ensure_server exits 4 when the server is down" test "$RC7" = "4"
+check "agent started nothing (port still closed)" bash -c "! lsof -ti tcp:$PORT >/dev/null 2>&1"
 
 say "REG8 still mode records no video (clean issue dir)"
-lsof -ti tcp:$PORT | xargs -r kill 2>/dev/null; sleep 1
+start_demo || true
 cp "$DEMO/static-before.html" "$WWW/index.html"
 req '{"issue":"novideo","phase":"before","route":"/","steps":[],"expect":"Red banner","assert":{"type":"text","text":"Layout broken"},"expect_after":"x"}' >/dev/null
 run >/dev/null 2>&1
@@ -471,6 +472,7 @@ done
 
 say "REG12 a piped capture terminates and leaves nothing holding the caller's stdout"
 lsof -ti tcp:$PORT | xargs -r kill 2>/dev/null; sleep 1
+start_demo || true
 cp "$DEMO/static-before.html" "$WWW/index.html"
 req '{"issue":"pipetest","phase":"before","route":"/","steps":[],"expect":"Red banner","assert":{"type":"text","text":"Layout broken"},"expect_after":"x"}' >/dev/null
 # Every other check redirects to a file, which is exactly why the hang hid here:

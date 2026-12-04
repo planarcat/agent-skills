@@ -35,16 +35,15 @@ From project files (read before asking):
        "default_role": "admin",
        "roles": {"admin": {"email": "admin@example.test"}}
      },
-     "viewports": {"desktop": {"width": 1920, "height": 1080}, "mobile": {"width": 375, "height": 667}},
-     "auto_open": true,
-     "restart_on_after": true
-   }
+    "viewports": {"desktop": {"width": 1920, "height": 1080}, "mobile": {"width": 375, "height": 667}},
+    "auto_open": true
+  }
    ```
    Auth variants: `"method": "form"` needs `login_path`, `user_selector`, `pass_selector`, `submit_selector`, `post_login_selector`, and per-role `email` + `password_env` (never a literal password — point to an env var or the repo's documented seed-password file). `"method": "none"` for unauthenticated apps.
    Only seed/test accounts go in `roles` — this map is the mechanical boundary that keeps real user data out of captures.
 3. **Gitignore:** ensure the project root `.gitignore` contains `.proof-of-fix/`. Captures are screenshots of a logged-in app; even against seed data they do not belong in git history.
 4. **Permissions:** confirm the target `.claude/settings.local.json` has the allow-rules `install.sh` adds (phase.sh, selftest.sh, Read/Write/Edit on `.proof-of-fix/**`). Without them, headless runs get silently denied.
-5. **Smoke capture (mandatory):** run a real end-to-end pair against a harmless route, e.g. issue `smoke-setup`, `before` on `/` with `expect` = something guaranteed visible + a machine `assert`, then `after` immediately (no fix — symptom identical, so use `expect_after`/`assert_after` matching the same state). Success criteria: both result.json `success`, deliverable exists and opens. This is where wrong ports, CSRF-origin mismatches (whatever your framework uses for canonical URL and allowed origins must match the browser origin — this is the single most common setup failure), and broken login configs surface.
+5. **Smoke capture (mandatory):** prerequisites — the dev server is already running, **started by the user** (agent never starts servers; 2026-12-03 user rule). If it's down, hand the `dev_cmd` / port / app dir to the user and wait — don't start it yourself. Then run a real end-to-end pair against a harmless route, e.g. issue `smoke-setup`, `before` on `/` with `expect` = something guaranteed visible + a machine `assert`, then `after` immediately (no fix — symptom identical, so use `expect_after`/`assert_after` matching the same state). Success criteria: both result.json `success`, deliverable exists and opens. This is where wrong ports, CSRF-origin mismatches (whatever your framework uses for canonical URL and allowed origins must match the browser origin — this is the single most common setup failure), and broken login configs surface.
 6. **Clean up** the smoke issue dir after the operator has seen it open, and summarize: config path, roles configured, known limitations.
 
 ## When to clarify
@@ -55,6 +54,7 @@ From project files (read before asking):
 ## Rules
 
 - The smoke capture is not skippable, not even "because the config is obviously right" — that claim is exactly what it exists to test.
+- **The agent never starts the dev server** (2026-12-03 user rule): captures and the smoke run require the user to have started it. `dev_cmd` in config.json is documentation for the user's own startup, not something the pipeline executes.
 - Never write secrets (passwords, tokens) into config.json; reference env vars. `secret_default` is acceptable only for documented local-dev dummy secrets. A literal `password_plain` in a role entry is refused by `record.mjs` with `AUTH_FAILED`, so this is enforced rather than merely advised.
 
 ## Good example

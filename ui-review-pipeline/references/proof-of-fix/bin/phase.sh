@@ -73,7 +73,7 @@ case "$CMD" in
 
     STAGE=server
     if ! bash "$BIN/ensure_server.sh" "$PHASE"; then
-      fin_error SERVER_UNREACHABLE "dev server never became healthy — see .proof-of-fix/server.log"
+      fin_error SERVER_NOT_RUNNING "dev server not running — agent never starts servers (2026-12-03 user rule); report the dev_cmd from .proof-of-fix/config.json to the user and rerun after they start it"
       DONE=1; exit 1
     fi
 

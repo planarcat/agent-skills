@@ -1,20 +1,15 @@
 ---
 name: codex-developer-delegation
 description: >-
-  Product-manager-to-developer collaboration workflow for delegating coding and
-  code review work to Codex (via the codex-agent MCP server). Use whenever the
-  user asks to write, modify, refactor, fix, or review code (code review, branch
-  review, diff review, 审查修改, 代码审查), implement a feature, debug an issue,
-  resolve merge conflicts (解决合并冲突 / 变基冲突), or notify that Codex is available
-  again. The calling agent — regardless of which
-  tool or client it runs in — acts as the product manager (clarifying
-  requirements, scoping tasks, orchestrating checks, reviewing results) and
-  delegates coding and code review to Codex, except for trivial frontend UI
-  tweaks (e.g. button styles, showing/hiding an element). Persists Codex
-  unavailability across sessions in ~/.workbuddy/codex-availability-cache.json,
-  using the resume time reported in the usage-limit error (fallback: 5 hours
-  when no time is reported); once that time has passed the caller retries
-  Codex once automatically, otherwise it follows the user's chosen fallback.
+  PM-to-developer workflow: caller scopes/reviews, Codex (via codex-agent MCP) implements. Trigger:
+  write/modify/refactor/fix/review code, implement features, debug, resolve merge conflicts (解决合并冲突
+  / 变基冲突), code review (代码审查), or Codex-available notice. ROUTE FIRST per §1, before any Codex probe
+  or cache check: trivial frontend UI tweaks (text/copy, button styles, show/hide, single-file
+  low-risk edits) are done DIRECTLY by caller — never delegate, never check cache, never re-delegate
+  review. Only complex / business-logic / backend / multi-file work, bugs, git ops, and code reviews
+  go to Codex. For delegated tasks only, cache unavailability using error's retry time (fallback 5h)
+  in <workspace-root>/.codex-availability-cache.json (gitignored); auto-retry once after lapse, else
+  follow user's fallback.
 ---
 
 # 调用方（产品经理）↔ Codex（开发者）协作规范
@@ -36,21 +31,26 @@ description: >-
 
 ## 1. 路由分工：何时交给 Codex，何时直接处理
 
-- **调用方可直接处理（仅限相对简单的前端小改动）**：
+> **这是每个开发/审查任务的第一步，先于任何 Codex 探活、缓存检查或工具调用。** 先判定路由，再决定要不要碰 Codex：判为「调用方直接处理」的任务，调用方自己做完收口，**不查 Codex 可用性缓存、不派 Codex、不补派复查**。
+
+- **调用方可直接处理（仅限相对简单的前端小改动）——默认自己做，不要派 Codex**：
   - 修改按钮/文字样式、文案调整、颜色/间距等局部 CSS/class 微调
   - 控制单个元素的显示/隐藏（如简单 `v-if` / `v-show` / 条件渲染）
   - 其余单文件、逻辑极其简单、无业务副作用的前端 UI 微调
+  - 命中本类时直接改完收口；**不要为此查 Codex 缓存、不要派 Codex、不要事后补派 Codex 复查**（§4.3 同样适用）。
 - **一律交由 `codex-agent` 处理**：
   - 功能开发、业务逻辑改动、状态流转、接口联调、复杂前端交互
   - Bug 排查与修复、代码重构、多文件改动、测试用例编写
   - **Git 改动类操作**：解决合并冲突 / 变基冲突、分支合并与冲突善后等**会改动代码或仓库内容**的操作（`git status` / `log` / `diff` / `grep` 等只读排查除外，§5 前置核对照常由调用方自行执行）
   - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给 `codex-agent`（可用 `codex` 按维度审查或 `codex-review`；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过 Codex**；审查后发现需要直接修复的问题，同样按本分工交由 Codex 修改（简单前端小改动除外）。
   - 所有后端代码与脚本开发
-  - 拿不准是否算“简单前端小改动”时，默认交给 Codex。
+  - 真拿不准是否算“简单前端小改动”时，默认交给 Codex；但**明显命中上面「直接处理」清单的（如纯文案改名、单处样式、显隐切换），属于已判定、不算拿不准，禁止以「不确定」为由外派**。
 
-## 2. Codex 可用性状态缓存（按错误给出的恢复时间复测，跨会话硬规则）
+## 2. Codex 可用性状态缓存（仅在路由到 Codex 后适用；按错误给出的恢复时间复测，同工作区跨会话硬规则）
 
-调用方维护 `codex_status`、`fallback_mode` 与恢复时间，并把 `unavailable` 状态**落盘到用户级缓存文件** `~/.workbuddy/codex-availability-cache.json`，跨会话、跨工具生效（目录不存在则先创建）。
+> **本节只服务于已判定要委派给 Codex 的任务。** 命中 §1「调用方直接处理」的任务根本不走 Codex，因此不查缓存、不写缓存、不因缓存状态改变做法（§1 已先行判定）。
+
+调用方维护 `codex_status`、`fallback_mode` 与恢复时间，并把 `unavailable` 状态**落盘到工作区级缓存文件** `<工作区根>/.codex-availability-cache.json`，同工作区跨会话、跨工具共享（不往 `~` 散落隐藏目录；首次落盘前若工作区是 Git 仓且 `.gitignore` 未包含 `.codex-availability-cache.json`，顺手追加一行 `.codex-availability-cache.json` 防污染 `git status`；若不在任何工作区内，则退化为仅当前会话内存缓存，不写 `~`）。
 
 **额度上限类错误会直接给出可重试时间**，例如 `You've hit your usage limit. Upgrade to Pro ... or try again at Dec 2nd, 2026 9:14 AM.`。**优先把这个时间原样记下来作为缓存的到期时间**；只有错误没给出时间时，才用「失败时间 + 5 小时」兜底。示例字段：
 
@@ -82,7 +82,7 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
    - 遇到需要委派的开发任务时，**直接调用 `codex` 工具下发任务**。
 2. **检测不可用与立即汇报**：
    - 调用 `codex-agent` 遇到**非业务代码层面的可用性故障**——包括但不限于：订阅到期、账号鉴权/登录失效、配额耗尽、网络/代理故障、MCP 服务未连接或崩溃——立即执行：
-     1. **解析错误里的可重试时间**（`try again at <时间>`），用上面的命令换算成 `retry_after_epoch` 写入 `~/.workbuddy/codex-availability-cache.json`，同时写 `retry_after`（错误原文）、`failed_at`（当前时间，用 `date` 取）、`reason`（错误原文）与用户选定的 `fallback_mode`。错误没给时间或解析失败时，用 `date +%s` 取当前时间加 18000 秒（5 小时）作为 `retry_after_epoch`，`retry_after` 记为 `unknown, 5h fallback`。
+     1. **解析错误里的可重试时间**（`try again at <时间>`），用上面的命令换算成 `retry_after_epoch` 写入 `<工作区根>/.codex-availability-cache.json`（确认已加入 `.gitignore`），同时写 `retry_after`（错误原文）、`failed_at`（当前时间，用 `date` 取）、`reason`（错误原文）与用户选定的 `fallback_mode`。错误没给时间或解析失败时，用 `date +%s` 取当前时间加 18000 秒（5 小时）作为 `retry_after_epoch`，`retry_after` 记为 `unknown, 5h fallback`。
      2. **停下当前开发动作，先向用户汇报**：说清具体错误、可重试时间与原因，请用户选择：
         - 由用户去处理 Codex 不可用的问题；或
         - 授权当前调用方直接接手执行本次及后续开发任务。
@@ -130,6 +130,8 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 ## 4. Skill 透传委派（命中其他已有或新增 Skill 时）
 
 当用户请求命中了其他具体执行类 Skill（如 `full-code-review`、`development-guardrails`、`test-case-authoring`、`resolve-merge-conflict` 或未来新添加的任何编码/审查类 Skill）时：
+
+> **先按 §1 路由**：若任务本身属于 §1「调用方直接处理」的简单前端小改动，直接自己做掉收口，本节不适用——不透传、不派 Codex、不查缓存。下面各条只针对路由到 Codex 的任务。
 
 1. **调用方不自己动手**：调用方只负责识别命中的 Skill、确认需求范围与验收标准，**不要自己按 Skill 正文去执行写代码或代码审查**（简单前端 UI 小改动除外）。
 2. **将 Skill 透传给 Codex 遵守**：
