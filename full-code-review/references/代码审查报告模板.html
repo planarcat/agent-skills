@@ -222,7 +222,7 @@ body.filter-done .version > .item.done { display: block; }
 .md th { background: var(--c37); }
 .md blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--line); color: var(--muted); }
 .md h3, .md h4, .md h5, .md h6 { margin: 14px 0 6px; font-size: var(--fs-15); }
-.md img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.md img { max-width: 100%; max-height: 320px; height: auto; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; cursor: zoom-in; }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .records { margin: 10px 0 0 28px; display: flex; flex-direction: column; gap: 6px; }
 .records:empty { display: none; }
@@ -381,7 +381,7 @@ body.filter-done .version > .item.done { display: block; }
     s = esc(s);
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (_, alt, url) {
       var u = safeUrl(url.replace(/&amp;/g, '&'), true);
-      return u ? '<img src="' + esc(u) + '" alt="' + alt + '" loading="lazy">' : alt;
+      return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="' + alt + '" loading="lazy"></a>' : alt;
     });
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, t, url) {
       var u = safeUrl(url.replace(/&amp;/g, '&'), false);
@@ -819,6 +819,7 @@ body.filter-done .version > .item.done { display: block; }
     t('已处理条目无勾选与评论', doneItems.every(function (it) { return !it.cb && !it.note && !$('.item-head input', it.el) && !$('.note', it.el); }), doneItems.length + ' 条已处理');
     t('待处理条目保留勾选与评论', openItems.every(function (it) { return !!it.cb && !!it.note; }), openItems.length + ' 条待处理');
     t('有评论的条目自动勾选', openItems.every(function (it) { return !it.note.value || (it.cb && it.cb.checked); }), openItems.length + ' 条待处理');
+    t('截图直接渲染成可点开的图片', /<a[^>]*><img[^>]*><\/a>/.test(inline('![测试](/tmp/x.png)')), '');
     t('按建议修复按钮存在', !!$('#btn-advise'), '');
     t('忽略按钮存在', !!$('#btn-ignore'), '');
     t('忽略等同评论', (function () {
