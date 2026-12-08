@@ -25,6 +25,7 @@ agent 只改下面 4 处：
 4. 回写：用户勾选**待处理**条目 + 写评论 → 导出处理单给 agent；agent 处理后改 data-status、
    补 resolution、更新 #report-updated，重新打开。不要另存新文件。
    低风险项（不改运行时业务行为、不改公共 API / 类型契约、不改既有断言语义，仅提升代码整洁度与测试防回归强度）由 agent 出报告前直接修掉并跑过测试，写 data-status="fixed" + resolution，不列待处理、不写「勾选即可修 / 可忽略或延后」这类等反馈措辞。
+   「按建议处理」按钮：勾选条目后点它，生成按每条「建议」栏直接处理的处理单，agent 修完回写 fixed + resolution，不再等反馈。
    已处理条目（fixed / ignored / rejected / deferred / superseded）只展示状态与处理记录，
    不显示勾选框与评论框；用户若要重新处理，直接在对话里说明，由 agent 追加新版本。
 
@@ -262,6 +263,7 @@ body.filter-done .version > .item.done { display: block; }
       <div class="filters" id="filters"></div>
       <button class="btn" id="btn-select" type="button" title="勾选当前版本的全部待处理条目">全选待处理</button>
       <button class="btn" id="btn-clear" type="button">清空</button>
+      <button class="btn" id="btn-advise" type="button" title="按每条「建议」栏直接处理，修完回写报告，不再等反馈" disabled>按建议处理</button>
       <button class="btn primary" id="btn-export" type="button" disabled>导出选中（<span id="sel-count">0</span>）</button>
     </div>
   </div>
@@ -350,6 +352,14 @@ body.filter-done .version > .item.done { display: block; }
     '   - 记录：`<div class="resolution" data-by="agent" data-at="YYYY-MM-DD HH:mm">做了什么：改了哪些文件:行、提交号、复验结果</div>`',
     '   - 「我的评论」原样记一条 `data-by="user"` 的处理记录。',
     '3. 更新报告头部的最近更新时间，重新打开报告，对话里回一句「已回写 N 条（修复 x / 忽略 y）」。不要另存新文件。'
+  ].join('\n');
+  var ADVISE_RULES = [
+    '## 按建议直接处理（不再等反馈）',
+    '',
+    '1. 按每条「建议」栏直接处理，不要再回来问；有用户评论的以评论为准。',
+    '2. 不改运行时业务行为 / 公共 API / 类型契约 / 既有断言语义的，直接改并跑过相关测试。',
+    '3. 修完打开原报告，把对应条目 `data-status` 改成 `fixed`，补 `<div class="resolution" data-by="agent" data-at="YYYY-MM-DD HH:mm">改了哪些文件:行、提交号、复验结果</div>`，更新 `#report-updated`。',
+    '4. 只有会改运行时行为 / 公共契约 / 断言语义的才停下来问，其余一律直接做完；汇报写「低风险项直修 N 条」。不要另存新文件。'
   ].join('\n');
 
   /* ---------- 小工具 ---------- */
@@ -499,6 +509,7 @@ body.filter-done .version > .item.done { display: block; }
   var bannerEl = document.getElementById('banner');
   var selCountEl = document.getElementById('sel-count');
   var btnExport = document.getElementById('btn-export');
+  var btnAdvise = document.getElementById('btn-advise');
   var problems = [];
   var versions = [];
   var current = null;
@@ -706,10 +717,10 @@ body.filter-done .version > .item.done { display: block; }
     versions.forEach(function (v) { v.items.forEach(function (it) { if (it.cb && it.cb.checked) out.push(it); }); });
     return out;
   }
-  function updateSel() { var n = selectedItems().length; selCountEl.textContent = n; btnExport.disabled = n === 0; }
+  function updateSel() { var n = selectedItems().length; selCountEl.textContent = n; btnExport.disabled = n === 0; btnAdvise.disabled = n === 0; }
 
   /* ---------- 导出处理单 ---------- */
-  function buildExport(list, at) {
+  function buildExport(list, at, advise) {
     var lines = ['# ' + TYPE_NAME + '处理单', '', '- 报告：' + reportPath(), '- 归属：' + owner(), '- 导出时间：' + at + ' ｜ 共 ' + list.length + ' 条'];
     var groups = [];
     list.forEach(function (it) {
@@ -729,7 +740,7 @@ body.filter-done .version > .item.done { display: block; }
           '- 我的评论：' + (c ? '\n  ' + c.replace(/\n/g, '\n  ') : '（无）'), '', it.body.trim());
       });
     });
-    lines.push('', '---', '', WRITEBACK, '');
+    lines.push('', '---', '', advise ? ADVISE_RULES : WRITEBACK, '');
     return lines.join('\n');
   }
   var modal = document.getElementById('modal');
@@ -743,7 +754,7 @@ body.filter-done .version > .item.done { display: block; }
     exportText.focus(); exportText.select(); exportText.scrollTop = 0;
   }
   function closeModal() { modal.hidden = true; }
-  btnExport.onclick = function () {
+  function doExport(advise) {
     var list = selectedItems(); if (!list.length) return;
     var at = nowStr();
     list.forEach(function (it) {
@@ -755,8 +766,11 @@ body.filter-done .version > .item.done { display: block; }
       refreshExported(it);
     });
     updateSel();
-    openModal(buildExport(list, at));
-  };
+    $('#modal-title').textContent = advise ? '按建议处理单（发给 agent）' : '处理单（发给 agent）';
+    openModal(buildExport(list, at, advise));
+  }
+  btnExport.onclick = function () { doExport(false); };
+  btnAdvise.onclick = function () { doExport(true); };
   document.getElementById('btn-close').onclick = closeModal;
   modal.addEventListener('mousedown', function (e) { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
@@ -823,6 +837,7 @@ body.filter-done .version > .item.done { display: block; }
     t('已处理条目无勾选与评论', doneItems.every(function (it) { return !it.cb && !it.note && !$('.item-head input', it.el) && !$('.note', it.el); }), doneItems.length + ' 条已处理');
     t('待处理条目保留勾选与评论', openItems.every(function (it) { return !!it.cb && !!it.note; }), openItems.length + ' 条待处理');
     t('有评论的条目自动勾选', openItems.every(function (it) { return !it.note.value || (it.cb && it.cb.checked); }), openItems.length + ' 条待处理');
+    t('按建议处理按钮存在', !!$('#btn-advise'), '');
     t('点击卡片切换勾选', (function () {
       var target = openItems.filter(function (it) { return it.cb; })[0];
       if (!target) return false;
