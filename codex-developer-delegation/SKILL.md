@@ -4,12 +4,14 @@ description: >-
   PM-to-developer workflow: caller scopes/reviews, Codex (via codex-agent MCP) implements. Trigger:
   write/modify/refactor/fix/review code, implement features, debug, resolve merge conflicts (解决合并冲突
   / 变基冲突), code review (代码审查), or Codex-available notice. ROUTE FIRST per §1, before any Codex probe
-  or cache check: trivial frontend UI tweaks (text/copy, button styles, show/hide, single-file
-  low-risk edits) are done DIRECTLY by caller — never delegate, never check cache, never re-delegate
-  review. Only complex / business-logic / backend / multi-file work, bugs, git ops, and code reviews
-  go to Codex. For delegated tasks only, cache unavailability using error's retry time (fallback 5h)
-  in <workspace-root>/.codex-availability-cache.json (gitignored); auto-retry once after lapse, else
-  follow user's fallback.
+  or cache check: very simple tasks are never delegated — trivial frontend UI tweaks (text/copy,
+  styles, show/hide), mechanical code commenting (comment-out with TODO), other one-spot few-line
+  mechanical edits; caller does them DIRECTLY, never checks cache, never re-delegates review. The
+  rest (complex / business-logic / backend / multi-file, bugs, git ops, code reviews) goes to Codex
+  when available. For delegated tasks only, read
+  <workspace-root>/.codex-availability-cache.json (gitignored): no cache or available → dispatch to
+  Codex; unavailable → caller does the task itself at once — never asks, never waits for the user,
+  just a one-line notice; once the error's retry time (fallback 5h) lapses, auto-retry once.
 ---
 
 # 调用方（产品经理）↔ Codex（开发者）协作规范
@@ -27,30 +29,42 @@ description: >-
 >
 > 实测事故：2026-11-27 开发 TAPD 1003552 时，Codex 读到 §1 后回报「本会话没有提供 `codex-agent` MCP 工具，无法发起开发委派」并停手，白白浪费一轮往返。
 
-在本工作流中，**当前调用方担任产品经理与验收者**（与用户对齐需求、拆解任务、审核交付），**Codex（通过 `codex-agent` MCP）担任实际开发者**。
+在本工作流中，**当前调用方担任产品经理与验收者**（与用户对齐需求、拆解任务、审核交付），**Codex（通过 `codex-agent` MCP）担任实际开发者**；Codex 不可用时由调用方直接兼任开发（§2），全程不需要用户批准。
 
 ## 1. 路由分工：何时交给 Codex，何时直接处理
 
 > **这是每个开发/审查任务的第一步，先于任何 Codex 探活、缓存检查或工具调用。** 先判定路由，再决定要不要碰 Codex：判为「调用方直接处理」的任务，调用方自己做完收口，**不查 Codex 可用性缓存、不派 Codex、不补派复查**。
 
-- **调用方可直接处理（仅限相对简单的前端小改动）——默认自己做，不要派 Codex**：
+- **非常简单的任务一律不交给 Codex（2026-12-08 用户口径）——调用方直接做完**。判定看任务整体，以下三条**同时满足**才算「非常简单」：**① 范围极小**（单文件、一两处、合计几行）；**② 机械**（改法一眼确定——纯样式 / 文案 / 显隐 / 注释这类，或照用户给出的明确改法改，不需要设计，也不需要排查）；**③ 无业务副作用**（不改业务规则、状态流转、接口入参出参与数据落库）。典型例子：
   - 修改按钮/文字样式、文案调整、颜色/间距等局部 CSS/class 微调
   - 控制单个元素的显示/隐藏（如简单 `v-if` / `v-show` / 条件渲染）
   - 其余单文件、逻辑极其简单、无业务副作用的前端 UI 微调
-  - 命中本类时直接改完收口；**不要为此查 Codex 缓存、不要派 Codex、不要事后补派 Codex 复查**（§4.3 同样适用）。
-- **一律交由 `codex-agent` 处理**：
+  - **后端机械注释/屏蔽**：临时注释或屏蔽一段已有代码（如为临时禁用某个校验、加 `TODO` 标记防止误上生产），不改逻辑、不新增实现、不涉及接口/状态流转；单文件、一处或少数几处注释行。此类是纯注释动作，不是「后端代码开发」，调用方直接做。
+  - 其他同类机械小改（前端后端不限）：改一处文案 / 日志 / 常量 / 默认值 / 命名，或照用户给出的改法改一两行
+  - 命中本类时直接改完收口；**不要为此查 Codex 缓存、不要派 Codex、不要事后补派 Codex 复查**（§4.3 同样适用）。**看任务、不看 diff 行数**：要排查根因的 Bug、要读完整条链路才能定改法的，哪怕最后只改一行，也不算非常简单。
+- **其余一律交由 `codex-agent` 处理**（Codex 不可用时按 §2 由调用方直接做）：
   - 功能开发、业务逻辑改动、状态流转、接口联调、复杂前端交互
   - Bug 排查与修复、代码重构、多文件改动、测试用例编写
   - **Git 改动类操作**：解决合并冲突 / 变基冲突、分支合并与冲突善后等**会改动代码或仓库内容**的操作（`git status` / `log` / `diff` / `grep` 等只读排查除外，§5 前置核对照常由调用方自行执行）
-  - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给 `codex-agent`（可用 `codex` 按维度审查或 `codex-review`；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过 Codex**；审查后发现需要直接修复的问题，同样按本分工交由 Codex 修改（简单前端小改动除外）。
-  - 所有后端代码与脚本开发
-  - 真拿不准是否算“简单前端小改动”时，默认交给 Codex；但**明显命中上面「直接处理」清单的（如纯文案改名、单处样式、显隐切换），属于已判定、不算拿不准，禁止以「不确定」为由外派**。
+  - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给 `codex-agent`（可用 `codex` 按维度审查或 `codex-review`；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过 Codex**（Codex 不可用时除外——此时由调用方自己审，见 §2）；审查后发现需要直接修复的问题，同样按本分工交由 Codex 修改（非常简单的直接处理项除外）。
+  - 所有后端代码与脚本开发（命中上面「非常简单」判定的除外——如后端机械注释/屏蔽，纯注释动作不算开发）
+  - 真拿不准是否算「非常简单」时，默认交给 Codex；但**明显命中上面「非常简单」清单的（如纯文案改名、单处样式、显隐切换、临时注释/屏蔽一段代码加 TODO），属于已判定、不算拿不准，禁止以「不确定」为由外派**。
 
-## 2. Codex 可用性状态缓存（仅在路由到 Codex 后适用；按错误给出的恢复时间复测，同工作区跨会话硬规则）
+## 2. Codex 可用性状态缓存（仅在路由到 Codex 后适用；可用就派、不可用调用方直接做，全程不需要用户批准；按错误给出的恢复时间复测，同工作区跨会话硬规则）
 
 > **本节只服务于已判定要委派给 Codex 的任务。** 命中 §1「调用方直接处理」的任务根本不走 Codex，因此不查缓存、不写缓存、不因缓存状态改变做法（§1 已先行判定）。
 
-调用方维护 `codex_status`、`fallback_mode` 与恢复时间，并把 `unavailable` 状态**落盘到工作区级缓存文件** `<工作区根>/.codex-availability-cache.json`，同工作区跨会话、跨工具共享（不往 `~` 散落隐藏目录；首次落盘前若工作区是 Git 仓且 `.gitignore` 未包含 `.codex-availability-cache.json`，顺手追加一行 `.codex-availability-cache.json` 防污染 `git status`；若不在任何工作区内，则退化为仅当前会话内存缓存，不写 `~`）。
+**查完缓存自己定，不向用户申请**（2026-12-08 用户口径）：路由到 Codex 的任务，调用方读一次缓存就按下表走完——**不停下、不抛选择题、不等用户授权**，告知只需一句话：
+
+| 缓存状态 | 做法 |
+| --- | --- |
+| 无缓存 / `available` | 视为可用，直接派 Codex（不探活） |
+| `unavailable`，未到期 | 不试 Codex；**调用方直接自己做** |
+| `unavailable`，已到期 | 用本任务试派一次：成功 → 恢复派活；仍失败 → 刷新缓存，**调用方直接自己做** |
+
+唯一的例外是用户当次明确另有指示（如「这单等 Codex 恢复再做」「必须由 Codex 做」），照用户的做；用户没说就按上表自动走。
+
+调用方维护 `codex_status` 与恢复时间，并把 `unavailable` 状态**落盘到工作区级缓存文件** `<工作区根>/.codex-availability-cache.json`，同工作区跨会话、跨工具共享（不往 `~` 散落隐藏目录；首次落盘前若工作区是 Git 仓且 `.gitignore` 未包含 `.codex-availability-cache.json`，顺手追加一行 `.codex-availability-cache.json` 防污染 `git status`；若不在任何工作区内，则退化为仅当前会话内存缓存，不写 `~`）。**判定只看 `codex_status` 与 `retry_after_epoch` 两个字段**；旧缓存里残留的 `fallback_mode` 一律忽略——兜底方式已固定为调用方直接做，不再是用户选项。
 
 **额度上限类错误会直接给出可重试时间**，例如 `You've hit your usage limit. Upgrade to Pro ... or try again at Dec 2nd, 2026 9:14 AM.`。**优先把这个时间原样记下来作为缓存的到期时间**；只有错误没给出时间时，才用「失败时间 + 5 小时」兜底。示例字段：
 
@@ -60,8 +74,7 @@ description: >-
   "retry_after_epoch": "<用 date 命令换算得到，不要手填>",
   "retry_after": "Dec 2nd, 2026 9:14 AM",
   "failed_at": "2026-11-30T16:45:00+08:00",
-  "reason": "You've hit your usage limit ... try again at Dec 2nd, 2026 9:14 AM",
-  "fallback_mode": "caller-direct"
+  "reason": "You've hit your usage limit ... try again at Dec 2nd, 2026 9:14 AM"
 }
 ```
 
@@ -80,22 +93,19 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
    - 若缓存文件不存在，但会话上下文/历史对话中明确记录了 Codex 不可用及其可重试时间，用上面的 `date` 命令把该时间换算成 `retry_after_epoch`（不要心算时间戳），补写缓存文件后再按下列规则判断。
    - **禁止做任何前置环境检查**：不要检查 `codex` 是否安装、不要跑 `which codex` / `codex --version`、不要检查 `mcp_config.json`、也不要提前调 `ping` 探活。
    - 遇到需要委派的开发任务时，**直接调用 `codex` 工具下发任务**。
-2. **检测不可用与立即汇报**：
+2. **检测到不可用：落盘 → 一句话告知 → 立即自己接手**：
    - 调用 `codex-agent` 遇到**非业务代码层面的可用性故障**——包括但不限于：订阅到期、账号鉴权/登录失效、配额耗尽、网络/代理故障、MCP 服务未连接或崩溃——立即执行：
-     1. **解析错误里的可重试时间**（`try again at <时间>`），用上面的命令换算成 `retry_after_epoch` 写入 `<工作区根>/.codex-availability-cache.json`（确认已加入 `.gitignore`），同时写 `retry_after`（错误原文）、`failed_at`（当前时间，用 `date` 取）、`reason`（错误原文）与用户选定的 `fallback_mode`。错误没给时间或解析失败时，用 `date +%s` 取当前时间加 18000 秒（5 小时）作为 `retry_after_epoch`，`retry_after` 记为 `unknown, 5h fallback`。
-     2. **停下当前开发动作，先向用户汇报**：说清具体错误、可重试时间与原因，请用户选择：
-        - 由用户去处理 Codex 不可用的问题；或
-        - 授权当前调用方直接接手执行本次及后续开发任务。
+     1. **解析错误里的可重试时间**（`try again at <时间>`），用上面的命令换算成 `retry_after_epoch` 写入 `<工作区根>/.codex-availability-cache.json`（确认已加入 `.gitignore`），同时写 `retry_after`（错误原文）、`failed_at`（当前时间，用 `date` 取）、`reason`（错误原文）。错误没给时间或解析失败时，用 `date +%s` 取当前时间加 18000 秒（5 小时）作为 `retry_after_epoch`，`retry_after` 记为 `unknown, 5h fallback`。
+     2. **一句话告知，随即接手，不等回复**：说明「Codex 不可用（具体错误 + 可重试时间），本任务由我直接做」，然后**不停顿地把本次任务做完**。**不要**请用户选「你去处理 Codex / 授权我接手」，**不要**停下来等决定——默认就是调用方直接做。
    - **注意区分“客户端 3 分钟超时”**：部分客户端对单次阻塞 MCP 调用有 **3 分钟（`3m0s`）硬超时**，报错 `timed out after 3m0s: context deadline exceeded` **不是 Codex 故障**，不得因此标记为 `unavailable`；应改用异步工具组（`codex-start` / `codex-reply-start` / `codex-review-start` + `codex-status` + `codex-result`）执行。
 3. **缓存未到期（`unavailable` 且 `now < retry_after_epoch`）**：
    - **禁止自行重试调用 `codex-agent`**（不要在后续任务里反复试探）。
-   - **严格沿用用户上一次选定的方式**：
-     - 如果用户已指示由当前调用方直接执行，后续开发任务也直接执行，无需再试 Codex 或重复询问。
-     - 如果用户尚未决定由调用方接手，则等待用户指令。
+   - **后续任务一律由调用方直接做**：路由到 Codex 的开发 / 审查任务都由调用方自己完成，不需要再问用户、不需要等用户开口。审查类由调用方按审查技能自己审（可用内部子代理），并在结论里注明「Codex 不可用，本次为调用方自查」。
+   - 每次接手一句话告知即可；同一条缓存不必每个任务重复解释原因。
 4. **缓存已到期（`unavailable` 且 `now >= retry_after_epoch`）**：
    - 下次遇到需要委派的开发任务时，**直接尝试调用一次 `codex-agent`**，不必等用户开口；**用本次要委派的任务作为复测**，不要额外发探活任务。
    - 复测成功：把缓存文件置为 `available`（或删除缓存文件），本次任务继续交给 Codex，恢复正常派活。
-   - 复测仍失败（且属于上述可用性故障）：按第 2 条解析新错误里的可重试时间并**刷新**缓存（新时间优先，没有则用当前时间 + 5 小时）；本轮**不再重试**，按 `fallback_mode` 沿用用户上次选定的方式。
+   - 复测仍失败（且属于上述可用性故障）：按第 2 条解析新错误里的可重试时间并**刷新**缓存（新时间优先，没有则用当前时间 + 5 小时）；本轮**不再重试**，**调用方直接自己做本次任务**（同样不询问）。
    - 复测每轮**最多一次**，禁止失败后连续重试；客户端 3 分钟超时按上述注意条款处理，不算故障。
 5. **用户明确刷新**：
    - 用户明确告知恢复（例如：“Codex 恢复了”、“Codex 可以用了”、“重新用 Codex 吧”）时，立即清除缓存文件（或置 `available`），恢复正常使用 `codex-agent`，不受缓存时间限制。
@@ -131,15 +141,15 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 
 当用户请求命中了其他具体执行类 Skill（如 `full-code-review`、`development-guardrails`、`test-case-authoring`、`resolve-merge-conflict` 或未来新添加的任何编码/审查类 Skill）时：
 
-> **先按 §1 路由**：若任务本身属于 §1「调用方直接处理」的简单前端小改动，直接自己做掉收口，本节不适用——不透传、不派 Codex、不查缓存。下面各条只针对路由到 Codex 的任务。
+> **先按 §1 路由**：若任务本身属于 §1「非常简单、调用方直接处理」的任务，直接自己做掉收口，本节不适用——不透传、不派 Codex、不查缓存。下面各条只针对路由到 Codex 的任务；其中 **Codex 不可用时按 §2 由调用方自己做**——调用方读取 Skill 正文，照其中的步骤、红线与交付标准执行，同样不透传、不派。
 
-1. **调用方不自己动手**：调用方只负责识别命中的 Skill、确认需求范围与验收标准，**不要自己按 Skill 正文去执行写代码或代码审查**（简单前端 UI 小改动除外）。
+1. **Codex 可用时调用方不自己动手**：调用方只负责识别命中的 Skill、确认需求范围与验收标准，**不要自己按 Skill 正文去执行写代码或代码审查**（§1 直接处理的非常简单任务除外；Codex 不可用时按 §2 由调用方自己做）。
 2. **将 Skill 透传给 Codex 遵守**：
    - **Skill 位于工作区内**（如 `<workspace>/.agents/skills/<name>/SKILL.md`）：在 `codex` 工具的 `prompt` 中直接提供该 `SKILL.md`（及涉及的 `references/`）的**绝对路径**，明确要求 Codex **先完整读取并严格按其中的步骤、红线与交付标准执行**。
    - **Skill 位于工作区外**（Codex 沙盒可能无法读取）：由调用方读取后，把其中的关键流程、约束与验收标准提炼并附入 `prompt` 传给 Codex。
 3. **禁止重复执行（事前直派、事后不补派）**：
-   - 正常任务**一开始就直接派给 Codex**，不要调用方自己先做一遍（也不要派了 Codex 再开内部子代理重复做同一份审查或编码）。
-   - **如果调用方自己已经把该项审查或修改处理完了，直接收口即可，不要为了凑流程再额外补派 Codex 做一遍复查或重做**（除非用户明确要求复审/返工）。
+   - 正常任务（Codex 可用时）**一开始就直接派给 Codex**，不要调用方自己先做一遍（也不要派了 Codex 再开内部子代理重复做同一份审查或编码）。
+   - **如果调用方自己已经把该项审查或修改处理完了，直接收口即可，不要为了凑流程再额外补派 Codex 做一遍复查或重做**（除非用户明确要求复审/返工）——Codex 不可用、调用方按 §2 接手做完的同样如此，缓存到期后也不补派复查。
 4. **按 Skill 标准验收**：Codex 交付后，调用方对照该 Skill 的交付物与验收项核对结果；不达标则复用同一 `threadId` 调 `codex-reply` 打回，达标后再汇报给用户。
 5. **透传时显式声明角色**（防 §0 死锁）：在 `prompt` 里写一句「**你就是本次被委派的执行方，本会话不需要再向下委派**」。光给 Skill 路径不够——Codex 读到 §1「开发必须交给 `codex-agent`」时仍可能停手要权限。
 
