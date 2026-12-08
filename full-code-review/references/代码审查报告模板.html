@@ -30,8 +30,10 @@ agent 只改下面 4 处：
    已处理条目额外写处理记录，可多条，按时间先后：
      <div class="resolution" data-by="agent" data-at="YYYY-MM-DD HH:mm">做了什么：文件:行、提交号、复验结果</div>
      data-by="user" 表示用户当时的原话；agent 回写时把用户评论原样补一条 data-by="user"。
-4. 回写：用户勾选条目 + 写评论 → 导出处理单给 agent；agent 处理后打开本文件，
+4. 回写：用户勾选**待处理**条目 + 写评论 → 导出处理单给 agent；agent 处理后打开本文件，
    改对应条目的 data-status、补 resolution 记录、更新 #report-updated，重新打开即可。不要另存新文件。
+   已处理条目（fixed / ignored / rejected / deferred / superseded）只展示状态与处理记录，
+   不显示勾选框与评论框；用户若要重新处理，直接在对话里说明，由 agent 追加新版本。
 
 禁止事项：不写裸 <script> 可执行代码进正文；Markdown 正文放在 text/markdown 的 script 标签里；
 不新增版本以外的 index 入口；不改动本模板的样式与脚本；报告落 <需求目录>/代码审查.html。
@@ -183,6 +185,8 @@ body.filter-done .version > .item.done { display: block; }
 .item > .resolution { display: none; }
 .item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 -6px; padding: 12px 6px 10px; cursor: pointer; border-radius: 8px; }
 .item-head:hover { background: var(--c28); }
+.item-head.done { cursor: default; }
+.item-head.done:hover { background: transparent; }
 .item-head input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--brand); cursor: pointer; }
 .item-id { flex: none; font: 12px var(--mono); color: var(--muted); }
 .chip { flex: none; font-size: var(--fs-12); line-height: 20px; padding: 0 8px; border-radius: 6px; background: var(--c13); color: var(--c14); white-space: nowrap; }
@@ -312,7 +316,7 @@ body.filter-done .version > .item.done { display: block; }
 </section>
 </main>
 
-<footer class="report-foot wrap">勾选与评论草稿只保存在本机浏览器；点「导出选中」后才会生成处理单交给 agent，agent 处理完回写到本文件。</footer>
+<footer class="report-foot wrap">已处理条目只读，不显示勾选与评论；待处理条目的勾选与评论草稿只保存在本机浏览器，点「导出选中」后才会生成处理单交给 agent，agent 处理完回写到本文件。</footer>
 
 <div class="modal" id="modal" hidden>
   <div class="modal-box">
@@ -518,6 +522,7 @@ body.filter-done .version > .item.done { display: block; }
   versions.sort(function (a, b) { return a.time < b.time ? 1 : a.time > b.time ? -1 : 0; });
 
   function refreshExported(it) {
+    if (!it.note) return;
     var ex = sGet('exported:' + it.id);
     var show = !!(ex && ex.text && !it.records.length);
     it.chip.hidden = !show;
@@ -555,10 +560,14 @@ body.filter-done .version > .item.done { display: block; }
       return { by: x.getAttribute('data-by') || 'agent', at: x.getAttribute('data-at') || '', text: x.textContent.replace(/^\s+|\s+$/g, '') };
     });
 
-    var head = el('label', 'item-head');
-    var cb = el('input'); cb.type = 'checkbox';
-    cb.addEventListener('change', function () { a.classList.toggle('picked', cb.checked); updateSel(); });
-    head.appendChild(cb);
+    var isDone = stKind(it.status) === 'done';
+    var head = el(isDone ? 'div' : 'label', isDone ? 'item-head done' : 'item-head');
+    var cb = null;
+    if (!isDone) {
+      cb = el('input'); cb.type = 'checkbox';
+      cb.addEventListener('change', function () { a.classList.toggle('picked', cb.checked); updateSel(); });
+      head.appendChild(cb);
+    }
     head.appendChild(el('span', 'item-id', it.id));
     if (it.level) head.appendChild(el('span', 'chip lvl-' + it.level, it.level));
     if (it.dim) head.appendChild(el('span', 'chip', it.dim));
@@ -575,12 +584,15 @@ body.filter-done .version > .item.done { display: block; }
     var rec = el('div', 'records'); renderRecords(it, rec); a.appendChild(rec);
 
     var chip = el('div', 'exported'); chip.hidden = true; a.appendChild(chip);
-    var row = el('div', 'note-row');
-    var ta = el('textarea', 'note'); ta.rows = 2; ta.spellcheck = false;
-    ta.placeholder = '评论：补充信息 / 修改意见 / 为什么忽略…（只存本机，导出时才交给 agent）';
-    ta.value = (function () { var d = sGet('draft:' + it.id); return typeof d === 'string' ? d : ''; })();
-    ta.addEventListener('input', function () { if (ta.value) sSet('draft:' + it.id, ta.value); else sDel('draft:' + it.id); });
-    row.appendChild(ta); a.appendChild(row);
+    var ta = null;
+    if (!isDone) {
+      var row = el('div', 'note-row');
+      ta = el('textarea', 'note'); ta.rows = 2; ta.spellcheck = false;
+      ta.placeholder = '评论：补充信息 / 修改意见 / 为什么忽略…（只存本机，导出时才交给 agent）';
+      ta.value = (function () { var d = sGet('draft:' + it.id); return typeof d === 'string' ? d : ''; })();
+      ta.addEventListener('input', function () { if (ta.value) sSet('draft:' + it.id, ta.value); else sDel('draft:' + it.id); });
+      row.appendChild(ta); a.appendChild(row);
+    }
     it.note = ta; it.chip = chip;
     refreshExported(it);
 
@@ -681,7 +693,7 @@ body.filter-done .version > .item.done { display: block; }
   }
   function selectedItems() {
     var out = [];
-    versions.forEach(function (v) { v.items.forEach(function (it) { if (it.cb.checked) out.push(it); }); });
+    versions.forEach(function (v) { v.items.forEach(function (it) { if (it.cb && it.cb.checked) out.push(it); }); });
     return out;
   }
   function updateSel() { var n = selectedItems().length; selCountEl.textContent = n; btnExport.disabled = n === 0; }
@@ -725,9 +737,11 @@ body.filter-done .version > .item.done { display: block; }
     var list = selectedItems(); if (!list.length) return;
     var at = nowStr();
     list.forEach(function (it) {
-      it.comment = it.note.value;
+      it.comment = it.note ? it.note.value : '';
       if (it.comment.trim()) { sSet('exported:' + it.id, { text: it.comment, at: at }); sDel('draft:' + it.id); }
-      it.note.value = ''; it.cb.checked = false; it.el.classList.remove('picked');
+      if (it.note) it.note.value = '';
+      if (it.cb) it.cb.checked = false;
+      it.el.classList.remove('picked');
       refreshExported(it);
     });
     updateSel();
@@ -752,11 +766,11 @@ body.filter-done .version > .item.done { display: block; }
   };
   document.getElementById('btn-select').onclick = function () {
     if (!current) return;
-    current.items.forEach(function (it) { if (stKind(it.status) === 'open') { it.cb.checked = true; it.el.classList.add('picked'); } });
+    current.items.forEach(function (it) { if (it.cb && stKind(it.status) === 'open') { it.cb.checked = true; it.el.classList.add('picked'); } });
     updateSel();
   };
   document.getElementById('btn-clear').onclick = function () {
-    versions.forEach(function (v) { v.items.forEach(function (it) { it.cb.checked = false; it.el.classList.remove('picked'); }); });
+    versions.forEach(function (v) { v.items.forEach(function (it) { if (it.cb) it.cb.checked = false; it.el.classList.remove('picked'); }); });
     updateSel();
   };
 
@@ -794,6 +808,10 @@ body.filter-done .version > .item.done { display: block; }
     t('最新版计数', current ? (function () { var c = counts(current); return c.all === current.items.length && c.open + c.done === c.all; })() : false, current ? JSON.stringify(counts(current)) : '');
     t('历史版计数', versions.every(function (v) { var c = counts(v); return c.all === v.items.length && c.open + c.done === c.all; }), versions.map(function (v) { return v.id + ':' + JSON.stringify(counts(v)); }).join(' '));
     t('承接链接目标存在', $$('.item-body .carry').every(function (a) { var id = a.hash.replace('#', ''); return items.some(function (it) { return it.id === id; }); }), '');
+    var doneItems = items.filter(function (it) { return stKind(it.status) === 'done'; });
+    var openItems = items.filter(function (it) { return stKind(it.status) === 'open'; });
+    t('已处理条目无勾选与评论', doneItems.every(function (it) { return !it.cb && !it.note && !$('.item-head input', it.el) && !$('.note', it.el); }), doneItems.length + ' 条已处理');
+    t('待处理条目保留勾选与评论', openItems.every(function (it) { return !!it.cb && !!it.note; }), openItems.length + ' 条待处理');
     var sample = items.filter(function (it) { return it.status === 'pending'; }).slice(0, 1);
     sample.forEach(function (it) { it.comment = '示例评论：按方案二改，注意加锁顺序。'; });
     out.push('===EXPORT SAMPLE===' + buildExport(sample, '2026-12-08 15:00') + '===END===');
