@@ -352,25 +352,6 @@ body.filter-done .version > .item.done { display: block; }
     deferred:   { kind: 'done', label: { 'code-review': '遗留',       preflight: '延后' } },
     superseded: { kind: 'done', label: { 'code-review': '已并入新版', preflight: '已并入新版' } }
   };
-  var WRITEBACK = [
-    '## 给 agent 的回写说明',
-    '',
-    '1. 逐条处理上面的条目：没写评论＝修复；写了评论照评论办（忽略 / 只解释 / 按指定改法）。修复的路由按《codex-developer-delegation》（没装就自己修）。',
-    '2. 处理完打开上面的报告文件，把每条的 `data-status` 改成对应值，并在该条 `<article>` 里补一行处理记录：',
-    '   - 状态值：`fixed` 已修复（预检＝已完成）· `ignored` 已忽略 · `rejected` 不采纳 / 不适用 · `deferred` 遗留 / 延后 · `external` 待他人',
-    '   - 记录：`<div class="resolution" data-by="agent" data-at="YYYY-MM-DD HH:mm">做了什么：改了哪些文件:行、提交号、复验结果</div>`',
-    '   - 「我的评论」原样记一条 `data-by="user"` 的处理记录。',
-    '3. 更新报告头部的最近更新时间，重新打开报告，对话里回一句「已回写 N 条（修复 x / 忽略 y）」。不要另存新文件。'
-  ].join('\n');
-  var ADVISE_RULES = [
-    '## 按建议直接处理（不再等反馈）',
-    '',
-    '1. 按每条「建议」栏直接处理，不要再回来问；有用户评论的以评论为准。',
-    '2. 不改运行时业务行为 / 公共 API / 类型契约 / 既有断言语义的，直接改并跑过相关测试。',
-    '3. 修完打开原报告，把对应条目 `data-status` 改成 `fixed`，补 `<div class="resolution" data-by="agent" data-at="YYYY-MM-DD HH:mm">改了哪些文件:行、提交号、复验结果</div>`，更新 `#report-updated`。',
-    '4. 只有会改运行时行为 / 公共契约 / 断言语义的才停下来问，其余一律直接做完；汇报写「低风险项直修 N 条」。不要另存新文件。'
-  ].join('\n');
-
   /* ---------- 小工具 ---------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -729,27 +710,32 @@ body.filter-done .version > .item.done { display: block; }
   function updateSel() { var n = selectedItems().length; selCountEl.textContent = n; btnExport.disabled = n === 0; btnAdvise.disabled = n === 0; }
 
   /* ---------- 导出处理单 ---------- */
+  function adviceOf(it) {
+    var lines = String(it.body || '').split('\n'), out = [], on = false;
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      if (/\*\*建议\*\*\s*[：:]/.test(l)) {
+        on = true; out.push(l.replace(/^.*?\*\*建议\*\*\s*[：:]\s*/, '')); continue;
+      }
+      if (!on) continue;
+      if (/^\s*[-*+]\s+\*\*[^*]+\*\*\s*[：:]/.test(l)) break;
+      if (!l.trim()) { if (out.length) break; continue; }
+      out.push(l.replace(/^\s{2,}/, ''));
+    }
+    return out.join('\n').trim();
+  }
   function buildExport(list, at, advise) {
-    var lines = ['# ' + TYPE_NAME + '处理单', '', '- 报告：' + reportPath(), '- 归属：' + owner(), '- 导出时间：' + at + ' ｜ 共 ' + list.length + ' 条'];
-    var groups = [];
-    list.forEach(function (it) {
-      var g = null; groups.forEach(function (x) { if (x.ver === it.ver) g = x; });
-      if (!g) { g = { ver: it.ver, items: [] }; groups.push(g); }
-      g.items.push(it);
+    var lines = ['# ' + TYPE_NAME + (advise ? '按建议处理单' : '处理单'),
+      '报告：' + reportPath() + ' ｜ ' + list.length + ' 条', ''];
+    list.forEach(function (it, i) {
+      var c = it.comment && it.comment.trim();
+      lines.push((i + 1) + '. ' + it.id + (it.level ? '【' + it.level + '】' : '') + ' ' + it.title);
+      if (advise) { var a = adviceOf(it); if (a) lines.push('   建议：' + a.replace(/\n/g, '\n   ')); }
+      if (c) lines.push('   评论：' + c.replace(/\n/g, '\n   '));
     });
-    var n = 0;
-    groups.forEach(function (g) {
-      var v = g.ver;
-      lines.push('', '## 版本 ' + v.id + ' · ' + v.title + '（' + [v.time, v.level, v.end].filter(Boolean).join('，') + '）');
-      g.items.forEach(function (it) {
-        n++;
-        var c = it.comment && it.comment.trim();
-        lines.push('', '### ' + n + '. ' + it.id + (it.level ? '【' + it.level + '】' : '') + ' ' + it.title,
-          '- 当前状态：' + stLabel(it.status), '- 来源：' + (it.dim || '—'),
-          '- 我的评论：' + (c ? '\n  ' + c.replace(/\n/g, '\n  ') : '（无）'), '', it.body.trim());
-      });
-    });
-    lines.push('', '---', '', advise ? ADVISE_RULES : WRITEBACK, '');
+    lines.push('', advise
+      ? '按建议直接处理并回写报告（fixed + resolution）；会改运行时行为 / 公共契约 / 断言语义的才停下来问。'
+      : '处理完回写报告：改 data-status + 补 resolution，更新 #report-updated。');
     return lines.join('\n');
   }
   var modal = document.getElementById('modal');
@@ -858,6 +844,12 @@ body.filter-done .version > .item.done { display: block; }
     })(), '');
     var sample = items.filter(function (it) { return it.status === 'pending'; }).slice(0, 1);
     sample.forEach(function (it) { it.comment = '示例评论：按方案二改，注意加锁顺序。'; });
+    t('处理单只含简要信息', (function () {
+      if (!sample.length) return false;
+      var s = buildExport(sample, '2026-12-08 15:00');
+      return s.indexOf(sample[0].id) >= 0 && s.indexOf('评论：') >= 0
+        && s.indexOf('当前状态') < 0 && s.indexOf('**问题**') < 0 && s.indexOf('回写说明') < 0;
+    })(), '');
     out.push('===EXPORT SAMPLE===' + buildExport(sample, '2026-12-08 15:00') + '===END===');
     var pre = el('pre', 'banner info', out.join('\n')); pre.id = 'selftest-out';
     document.body.insertBefore(pre, document.body.firstChild);
