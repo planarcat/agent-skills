@@ -32,6 +32,7 @@ agent 只改下面 4 处：
      data-by="user" 表示用户当时的原话；agent 回写时把用户评论原样补一条 data-by="user"。
 4. 回写：用户勾选**待处理**条目 + 写评论 → 导出处理单给 agent；agent 处理后打开本文件，
    改对应条目的 data-status、补 resolution 记录、更新 #report-updated，重新打开即可。不要另存新文件。
+   低风险项（不改运行时业务行为、不改公共 API / 类型契约、不改既有断言语义，仅提升代码整洁度与测试防回归强度）由 agent 出报告前直接修掉并跑过测试，写 data-status="fixed" + resolution，不列待处理、不写「勾选即可修 / 可忽略或延后」这类等反馈措辞。
    已处理条目（fixed / ignored / rejected / deferred / superseded）只展示状态与处理记录，
    不显示勾选框与评论框；用户若要重新处理，直接在对话里说明，由 agent 追加新版本。
 
