@@ -177,7 +177,7 @@ L2 / L3 审查**尽可能用 GitNexus MCP** 把盲读换成结构化查询；工
 - **落点**：`<需求目录>/代码审查.html`（文件名固定）。需求目录定位见上文交付方式。文件已存在 → **追加版本**，不另存新文件。
 - **新版本**：复制模板里的 `<section class="version">` 结构，插到 `<main id="versions">` 内最上面。`data-version` 递增、`data-time` 用 `YYYY-MM-DD HH:mm`、`data-source="代码审查"`（发布预检触发的写 `发布预检`）；版本结论写 `script.version-summary`，每条建议写 `article.item` + `script[type="text/markdown"]`，字段按下方「问题条目格式」。已直修项 `data-status="fixed"` 并补 `.resolution` 记录。
 - **交付前**：浏览器打开 `#selftest`，横幅全 PASS；确认默认选中最新版、条目计数与正文一致。
-- **回写**：用户勾选条目、写评论，点「导出选中」生成处理单给 agent；「按建议修复」等同于给选中条目统一填评论「按建议修复」再导出，没有额外规则；agent 逐条处理后打开同一份 HTML，改 `data-status`、补 `.resolution`（`data-by="agent"` 写处理动作与复验，`data-by="user"` 原样记用户评论）、更新 `#report-updated`，重新打开。不另存新文件、不新建 index。
+- **回写**：用户勾选条目、写评论，点「导出选中」生成处理单给 agent；「按建议修复」/「忽略」等同于给选中条目统一填评论「按建议修复」/「忽略」再导出，没有额外规则；agent 逐条处理后打开同一份 HTML，改 `data-status`、补 `.resolution`（`data-by="agent"` 写处理动作与复验，`data-by="user"` 原样记用户评论）、更新 `#report-updated`，重新打开。不另存新文件、不新建 index。
 - **版本关系**：旧版本保留为历史快照；被新版取代的条目标 `data-status="superseded"` 并写清承接编号，不删旧版。
 
 ### 审查后处置（低风险项直接修 · 2026-11-24 用户口径；2026-12-08 强化）

@@ -26,6 +26,7 @@ agent 只改下面 4 处：
    补 resolution、更新 #report-updated，重新打开。不要另存新文件。
    低风险项（不改运行时业务行为、不改公共 API / 类型契约、不改既有断言语义，仅提升代码整洁度与测试防回归强度）由 agent 出报告前直接修掉并跑过测试，写 data-status="fixed" + resolution，不列待处理、不写「勾选即可修 / 可忽略或延后」这类等反馈措辞。
    「按建议修复」按钮：给勾选条目统一填评论「按建议修复」，然后走与普通导出相同的处理单，没有额外规则。
+   「忽略」按钮：同上，给勾选条目统一填评论「忽略」。
    已处理条目（fixed / ignored / rejected / deferred / superseded）只展示状态与处理记录，
    不显示勾选框与评论框；用户若要重新处理，直接在对话里说明，由 agent 追加新版本。
 
@@ -264,6 +265,7 @@ body.filter-done .version > .item.done { display: block; }
       <button class="btn" id="btn-select" type="button" title="勾选当前版本的全部待处理条目">全选待处理</button>
       <button class="btn" id="btn-clear" type="button">清空</button>
       <button class="btn" id="btn-advise" type="button" title="给勾选条目统一填评论「按建议修复」，再按普通流程导出" disabled>按建议修复</button>
+      <button class="btn" id="btn-ignore" type="button" title="给勾选条目统一填评论「忽略」，再按普通流程导出" disabled>忽略</button>
       <button class="btn primary" id="btn-export" type="button" disabled>导出选中（<span id="sel-count">0</span>）</button>
     </div>
   </div>
@@ -312,7 +314,7 @@ body.filter-done .version > .item.done { display: block; }
 </section>
 </main>
 
-<footer class="report-foot wrap">已处理条目只读，不显示勾选与评论；待处理条目点卡片任意位置即可切换勾选，一写评论也会自动勾选。草稿只保存在本机浏览器，点「导出选中」或「按建议修复」后才生成处理单交给 agent，agent 处理完回写到本文件。</footer>
+<footer class="report-foot wrap">已处理条目只读，不显示勾选与评论；待处理条目点卡片任意位置即可切换勾选，一写评论也会自动勾选。草稿只保存在本机浏览器，点「导出选中」或快捷按钮后才生成处理单交给 agent，agent 处理完回写到本文件。</footer>
 
 <div class="modal" id="modal" hidden>
   <div class="modal-box">
@@ -491,6 +493,7 @@ body.filter-done .version > .item.done { display: block; }
   var selCountEl = document.getElementById('sel-count');
   var btnExport = document.getElementById('btn-export');
   var btnAdvise = document.getElementById('btn-advise');
+  var btnIgnore = document.getElementById('btn-ignore');
   var problems = [];
   var versions = [];
   var current = null;
@@ -698,7 +701,7 @@ body.filter-done .version > .item.done { display: block; }
     versions.forEach(function (v) { v.items.forEach(function (it) { if (it.cb && it.cb.checked) out.push(it); }); });
     return out;
   }
-  function updateSel() { var n = selectedItems().length; selCountEl.textContent = n; btnExport.disabled = n === 0; btnAdvise.disabled = n === 0; }
+  function updateSel() { var n = selectedItems().length; selCountEl.textContent = n; btnExport.disabled = n === 0; btnAdvise.disabled = n === 0; btnIgnore.disabled = n === 0; }
 
   /* ---------- 导出处理单 ---------- */
   function buildExport(list, at) {
@@ -739,12 +742,14 @@ body.filter-done .version > .item.done { display: block; }
     openModal(buildExport(list, at));
   }
   btnExport.onclick = doExport;
-  btnAdvise.onclick = function () {
+  function quickComment(word) {
     selectedItems().forEach(function (it) {
-      if (it.note && !it.note.value.trim()) it.note.value = '按建议修复';
+      if (it.note && !it.note.value.trim()) it.note.value = word;
     });
     doExport();
-  };
+  }
+  btnAdvise.onclick = function () { quickComment('按建议修复'); };
+  btnIgnore.onclick = function () { quickComment('忽略'); };
   document.getElementById('btn-close').onclick = closeModal;
   modal.addEventListener('mousedown', function (e) { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
@@ -812,6 +817,17 @@ body.filter-done .version > .item.done { display: block; }
     t('待处理条目保留勾选与评论', openItems.every(function (it) { return !!it.cb && !!it.note; }), openItems.length + ' 条待处理');
     t('有评论的条目自动勾选', openItems.every(function (it) { return !it.note.value || (it.cb && it.cb.checked); }), openItems.length + ' 条待处理');
     t('按建议修复按钮存在', !!$('#btn-advise'), '');
+    t('忽略按钮存在', !!$('#btn-ignore'), '');
+    t('忽略等同评论', (function () {
+      var target = openItems.filter(function (it) { return it.cb && !it.note.value; })[0];
+      if (!target) return false;
+      target.cb.checked = true; target.cb.dispatchEvent(new Event('change', { bubbles: true }));
+      btnIgnore.click();
+      var txt = $('#export-text').value;
+      var ok = txt.indexOf('评论：忽略') >= 0 && $('#modal-title').textContent === '处理单（发给 agent）';
+      closeModal();
+      return ok;
+    })(), '');
     t('按建议修复等同评论', (function () {
       var target = openItems.filter(function (it) { return it.cb && !it.note.value; })[0];
       if (!target) return false;
