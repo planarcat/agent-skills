@@ -33,7 +33,7 @@ agent 只改下面 4 处：
 4. 回写：用户勾选**待处理**条目 + 写评论 → 导出处理单给 agent；agent 处理后打开本文件，
    改对应条目的 data-status、补 resolution 记录、更新 #report-updated，重新打开即可。不要另存新文件。
    低风险项（不改运行时业务行为、不改公共 API / 类型契约、不改既有断言语义，仅提升代码整洁度与测试防回归强度）由 agent 出报告前直接修掉并跑过测试，写 data-status="fixed" + resolution，不列待处理、不写「勾选即可修 / 可忽略或延后」这类等反馈措辞。
-   「按建议处理」按钮：勾选条目后点它，生成按每条「建议」栏直接处理的处理单，agent 修完回写 fixed + resolution，不再等反馈。
+   「按建议修复」按钮：给勾选条目统一填评论「按建议修复」，然后走与普通导出相同的处理单，没有额外规则。
    已处理条目（fixed / ignored / rejected / deferred / superseded）只展示状态与处理记录，
    不显示勾选框与评论框；用户若要重新处理，直接在对话里说明，由 agent 追加新版本。
 
@@ -270,7 +270,7 @@ body.filter-done .version > .item.done { display: block; }
       <div class="filters" id="filters"></div>
       <button class="btn" id="btn-select" type="button" title="勾选当前版本的全部待处理条目">全选待处理</button>
       <button class="btn" id="btn-clear" type="button">清空</button>
-      <button class="btn" id="btn-advise" type="button" title="按每条「建议」栏直接处理，修完回写报告，不再等反馈" disabled>按建议处理</button>
+      <button class="btn" id="btn-advise" type="button" title="给勾选条目统一填评论「按建议修复」，再按普通流程导出" disabled>按建议修复</button>
       <button class="btn primary" id="btn-export" type="button" disabled>导出选中（<span id="sel-count">0</span>）</button>
     </div>
   </div>
@@ -321,7 +321,7 @@ body.filter-done .version > .item.done { display: block; }
 </section>
 </main>
 
-<footer class="report-foot wrap">已处理条目只读，不显示勾选与评论；待处理条目点卡片任意位置即可切换勾选，一写评论也会自动勾选。草稿只保存在本机浏览器，点「导出选中」后才生成处理单交给 agent，agent 处理完回写到本文件。</footer>
+<footer class="report-foot wrap">已处理条目只读，不显示勾选与评论；待处理条目点卡片任意位置即可切换勾选，一写评论也会自动勾选。草稿只保存在本机浏览器，点「导出选中」或「按建议修复」后才生成处理单交给 agent，agent 处理完回写到本文件。</footer>
 
 <div class="modal" id="modal" hidden>
   <div class="modal-box">
@@ -710,32 +710,15 @@ body.filter-done .version > .item.done { display: block; }
   function updateSel() { var n = selectedItems().length; selCountEl.textContent = n; btnExport.disabled = n === 0; btnAdvise.disabled = n === 0; }
 
   /* ---------- 导出处理单 ---------- */
-  function adviceOf(it) {
-    var lines = String(it.body || '').split('\n'), out = [], on = false;
-    for (var i = 0; i < lines.length; i++) {
-      var l = lines[i];
-      if (/\*\*建议\*\*\s*[：:]/.test(l)) {
-        on = true; out.push(l.replace(/^.*?\*\*建议\*\*\s*[：:]\s*/, '')); continue;
-      }
-      if (!on) continue;
-      if (/^\s*[-*+]\s+\*\*[^*]+\*\*\s*[：:]/.test(l)) break;
-      if (!l.trim()) { if (out.length) break; continue; }
-      out.push(l.replace(/^\s{2,}/, ''));
-    }
-    return out.join('\n').trim();
-  }
-  function buildExport(list, at, advise) {
-    var lines = ['# ' + TYPE_NAME + (advise ? '按建议处理单' : '处理单'),
+  function buildExport(list, at) {
+    var lines = ['# ' + TYPE_NAME + '处理单',
       '报告：' + reportPath() + ' ｜ ' + list.length + ' 条', ''];
     list.forEach(function (it, i) {
       var c = it.comment && it.comment.trim();
       lines.push((i + 1) + '. ' + it.id + (it.level ? '【' + it.level + '】' : '') + ' ' + it.title);
-      if (advise) { var a = adviceOf(it); if (a) lines.push('   建议：' + a.replace(/\n/g, '\n   ')); }
       if (c) lines.push('   评论：' + c.replace(/\n/g, '\n   '));
     });
-    lines.push('', advise
-      ? '按建议直接处理并回写报告（fixed + resolution）；会改运行时行为 / 公共契约 / 断言语义的才停下来问。'
-      : '处理完回写报告：改 data-status + 补 resolution，更新 #report-updated。');
+    lines.push('', '处理完回写报告：改 data-status + 补 resolution，更新 #report-updated。');
     return lines.join('\n');
   }
   var modal = document.getElementById('modal');
@@ -749,7 +732,7 @@ body.filter-done .version > .item.done { display: block; }
     exportText.focus(); exportText.select(); exportText.scrollTop = 0;
   }
   function closeModal() { modal.hidden = true; }
-  function doExport(advise) {
+  function doExport() {
     var list = selectedItems(); if (!list.length) return;
     var at = nowStr();
     list.forEach(function (it) {
@@ -761,11 +744,16 @@ body.filter-done .version > .item.done { display: block; }
       refreshExported(it);
     });
     updateSel();
-    $('#modal-title').textContent = advise ? '按建议处理单（发给 agent）' : '处理单（发给 agent）';
-    openModal(buildExport(list, at, advise));
+    $('#modal-title').textContent = '处理单（发给 agent）';
+    openModal(buildExport(list, at));
   }
-  btnExport.onclick = function () { doExport(false); };
-  btnAdvise.onclick = function () { doExport(true); };
+  btnExport.onclick = doExport;
+  btnAdvise.onclick = function () {
+    selectedItems().forEach(function (it) {
+      if (it.note && !it.note.value.trim()) it.note.value = '按建议修复';
+    });
+    doExport();
+  };
   document.getElementById('btn-close').onclick = closeModal;
   modal.addEventListener('mousedown', function (e) { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
@@ -832,7 +820,18 @@ body.filter-done .version > .item.done { display: block; }
     t('已处理条目无勾选与评论', doneItems.every(function (it) { return !it.cb && !it.note && !$('.item-head input', it.el) && !$('.note', it.el); }), doneItems.length + ' 条已处理');
     t('待处理条目保留勾选与评论', openItems.every(function (it) { return !!it.cb && !!it.note; }), openItems.length + ' 条待处理');
     t('有评论的条目自动勾选', openItems.every(function (it) { return !it.note.value || (it.cb && it.cb.checked); }), openItems.length + ' 条待处理');
-    t('按建议处理按钮存在', !!$('#btn-advise'), '');
+    t('按建议修复按钮存在', !!$('#btn-advise'), '');
+    t('按建议修复等同评论', (function () {
+      var target = openItems.filter(function (it) { return it.cb && !it.note.value; })[0];
+      if (!target) return false;
+      target.cb.checked = true; target.cb.dispatchEvent(new Event('change', { bubbles: true }));
+      btnAdvise.click();
+      var txt = $('#export-text').value;
+      var ok = $('#modal-title').textContent === '处理单（发给 agent）'
+        && txt.indexOf('按建议修复') >= 0 && txt.indexOf('按建议直接处理') < 0;
+      closeModal();
+      return ok;
+    })(), '');
     t('点击卡片切换勾选', (function () {
       var target = openItems.filter(function (it) { return it.cb; })[0];
       if (!target) return false;
