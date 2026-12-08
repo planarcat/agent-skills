@@ -316,7 +316,7 @@ body.filter-done .version > .item.done { display: block; }
 </section>
 </main>
 
-<footer class="report-foot wrap">已处理条目只读，不显示勾选与评论；待处理条目的勾选与评论草稿只保存在本机浏览器，点「导出选中」后才会生成处理单交给 agent，agent 处理完回写到本文件。</footer>
+<footer class="report-foot wrap">已处理条目只读，不显示勾选与评论；待处理条目一写评论就自动勾选，草稿只保存在本机浏览器，点「导出选中」后才会生成处理单交给 agent，agent 处理完回写到本文件。</footer>
 
 <div class="modal" id="modal" hidden>
   <div class="modal-box">
@@ -590,7 +590,15 @@ body.filter-done .version > .item.done { display: block; }
       ta = el('textarea', 'note'); ta.rows = 2; ta.spellcheck = false;
       ta.placeholder = '评论：补充信息 / 修改意见 / 为什么忽略…（只存本机，导出时才交给 agent）';
       ta.value = (function () { var d = sGet('draft:' + it.id); return typeof d === 'string' ? d : ''; })();
-      ta.addEventListener('input', function () { if (ta.value) sSet('draft:' + it.id, ta.value); else sDel('draft:' + it.id); });
+      ta.addEventListener('input', function () {
+        if (ta.value) {
+          sSet('draft:' + it.id, ta.value);
+          if (it.cb && !it.cb.checked) { it.cb.checked = true; it.el.classList.add('picked'); updateSel(); }
+        } else {
+          sDel('draft:' + it.id);
+        }
+      });
+      if (ta.value && it.cb) { it.cb.checked = true; it.el.classList.add('picked'); }
       row.appendChild(ta); a.appendChild(row);
     }
     it.note = ta; it.chip = chip;
@@ -635,6 +643,7 @@ body.filter-done .version > .item.done { display: block; }
     v.ghDone.onclick = function () { v.el.classList.toggle('show-done'); };
     v.el.appendChild(v.ghOpen); v.el.appendChild(v.ghDone);
   });
+  updateSel();
 
   function counts(v) {
     var c = { open: 0, done: 0, all: v.items.length };
@@ -812,6 +821,7 @@ body.filter-done .version > .item.done { display: block; }
     var openItems = items.filter(function (it) { return stKind(it.status) === 'open'; });
     t('已处理条目无勾选与评论', doneItems.every(function (it) { return !it.cb && !it.note && !$('.item-head input', it.el) && !$('.note', it.el); }), doneItems.length + ' 条已处理');
     t('待处理条目保留勾选与评论', openItems.every(function (it) { return !!it.cb && !!it.note; }), openItems.length + ' 条待处理');
+    t('有评论的条目自动勾选', openItems.every(function (it) { return !it.note.value || (it.cb && it.cb.checked); }), openItems.length + ' 条待处理');
     var sample = items.filter(function (it) { return it.status === 'pending'; }).slice(0, 1);
     sample.forEach(function (it) { it.comment = '示例评论：按方案二改，注意加锁顺序。'; });
     out.push('===EXPORT SAMPLE===' + buildExport(sample, '2026-12-08 15:00') + '===END===');
