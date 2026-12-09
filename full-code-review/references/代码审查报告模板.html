@@ -145,6 +145,9 @@ body.is-scrolled .report-sub { font-size: var(--fs-13); }
 .count-done { background: var(--c13); color: var(--c14); }
 .tab .tag { font-size: var(--fs-11); line-height: 18px; padding: 0 6px; border-radius: 4px; background: var(--c15); color: var(--c16); white-space: nowrap; }
 .tab.is-active .count-open, .tab.is-active .count-done, .tab.is-active .tag { background: rgba(255,255,255,.22); color: var(--c12); }
+.tab.is-history { order: 2; }
+.tab-history-toggle { display: inline-flex; align-items: center; order: 1; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--c12); color: var(--muted); font-size: var(--fs-13); }
+.tabs:not(.show-history) .tab.is-history { display: none; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .filters { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .filters button { border: 0; background: var(--c12); padding: 5px 12px; color: var(--muted); }
@@ -646,11 +649,16 @@ body.filter-done .version > .item.done { display: block; }
     v.items.forEach(function (it) { if (stKind(it.status) === 'open') c.open++; else c.done++; });
     return c;
   }
+  function historyToggleText() {
+    var n = Math.max(0, versions.length - 1);
+    return tabsEl.classList.contains('show-history') ? '收起历史 ▴' : '历史版本（' + n + '） ▾';
+  }
   function renderTabs() {
     tabsEl.innerHTML = '';
+    tabsEl.classList.remove('show-history');
     versions.forEach(function (v, idx) {
       var c = counts(v);
-      var b = el('button', 'tab'); b.type = 'button'; b.setAttribute('role', 'tab');
+      var b = el('button', 'tab' + (idx > 0 ? ' is-history' : '')); b.type = 'button'; b.setAttribute('role', 'tab');
       b.appendChild(el('span', 'tab-id', v.id));
       b.appendChild(el('span', 'tab-title', v.title));
       b.appendChild(el('span', 'count count-open', '待处理 ' + c.open));
@@ -660,6 +668,15 @@ body.filter-done .version > .item.done { display: block; }
       v.tab = b;
       tabsEl.appendChild(b);
     });
+    if (versions.length > 1) {
+      var t = el('button', 'tab-history-toggle', historyToggleText()); t.type = 'button';
+      t.onclick = function () {
+        tabsEl.classList.toggle('show-history');
+        t.textContent = historyToggleText();
+      };
+      tabsEl.appendChild(t);
+      tabsEl.historyToggle = t;
+    } else { tabsEl.historyToggle = null; }
   }
   function renderFilters() {
     filtersEl.innerHTML = '';
@@ -692,6 +709,10 @@ body.filter-done .version > .item.done { display: block; }
     if (current !== v && !counts(v).open) v.el.classList.add('show-done');
     current = v;
     versions.forEach(function (x) { x.el.hidden = (x !== v); if (x.tab) x.tab.classList.toggle('is-active', x === v); });
+    if (v !== versions[0] && tabsEl.historyToggle) {
+      tabsEl.classList.add('show-history');
+      tabsEl.historyToggle.textContent = historyToggleText();
+    }
     try { history.replaceState(null, '', '#' + v.id); } catch (e) {}
     renderFilters();
     if (scroll) window.scrollTo(0, 0);
@@ -804,6 +825,7 @@ body.filter-done .version > .item.done { display: block; }
     t('版本按时间从新到旧', versions.length >= 1 && versions.every(function (v, i) { return i === 0 || versions[i - 1].time >= v.time; }), versions.map(function (v) { return v.id; }).join(','));
     t('默认选中最新版', current === versions[0], current && current.id);
     t('页签数 = 版本数', tabsEl.querySelectorAll('.tab').length === versions.length);
+    t('历史页签默认折叠', versions.length < 2 || (!!$('#tabs .tab-history-toggle') && !tabsEl.classList.contains('show-history') && $$('#tabs .tab.is-history').length === versions.length - 1));
     t('条目编号唯一', (function () { var seen = {}, ok = true; items.forEach(function (it) { if (!it.id || seen[it.id]) ok = false; seen[it.id] = 1; }); return ok; })(), items.length + ' 条');
     t('结构自检无报错', problems.length === 0, problems.join('；'));
     t('Markdown 已渲染', items.length > 0 && items.every(function (it) { var b = $('.item-body', it.el); return b && b.innerHTML.trim().length > 0; }), '');
