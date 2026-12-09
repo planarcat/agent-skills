@@ -33,9 +33,9 @@ agent 只改下面 4 处：
    不显示勾选框与评论框；用户若要重新处理，直接在对话里说明，由 agent 追加新版本。
 
 边界（硬规则）：发布预检里的代码审查结论不写进本文件。第一步 L3 审查的结论写进
-工作区配置 json paths.codeReviewReport 所指文件的一个新版本（data-source="发布预检"）；本文件只写「审查已完成 +
+工作区配置 json paths.codeReview 目录模板对应的一个新版本（data-source="发布预检"）；本文件只写「审查已完成 +
 报告路径 + 审查状态 + 直修条数与复验」，不放问题清单。
-报告落点从工作区配置 json paths.preflightReport 读（含文件名，模板不写死）。不改动样式与脚本。自检打开 #selftest。
+报告落点从工作区配置 json paths.releasePreflight 目录模板读，文件名按 layout.specFile 规范生成（模板不写死）。不改动样式与脚本。自检打开 #selftest。
 ==============================================================================================
 -->
 <html lang="zh-CN" data-report-type="preflight">
@@ -282,7 +282,7 @@ body.filter-done .version > .item.done { display: block; }
 - 判定依据逐条对应下面三章，写具体结论。
 ### 代码审查（结论摘要，不含问题清单）
 - 状态：已按「代码审查」skill 规范审查 — fullstack / L3 / 6 维
-- 完整报告：`<代码审查报告完整路径，读配置 paths.codeReviewReport>`（新版本 vN，来源＝发布预检）
+- 完整报告：`<代码审查报告完整路径：配置 paths.codeReview 目录模板 + layout.specFile 文件名规则>`（新版本 vN，来源＝发布预检）
 - 低风险项直修：N 条（复验结论）
 ### 阻塞项
 - P0 / 上线前必做项 → 谁解决 → 什么时候；没有写「无」。
