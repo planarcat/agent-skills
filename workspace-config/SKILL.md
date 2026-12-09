@@ -41,7 +41,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 | `repos` | **仓前缀**（可多字母，如 `UF`/`UB`/`MF`/`MB`）→ 仓库 / 前端 / 后端 / 仓前缀 / 生产分支 / 测试分支（`null`＝未确认） | 创建分支、分支合入检查、清理分支、需求拆解落盘 |
 | `layout` | **目录布局**：worktree 根（`worktreesRoot`）、主仓与主分支检出根（`checkoutsRoot`）等目录口径——各工作区不同，技能正文一律不写死 | 创建分支、分支合入检查、清理分支、本地服务定位 |
 | `tapdWorkspaces`（或对应需求系统的项目键） | 项目别名 → 项目 id | TAPD 待办查询、TAPD 需求撰写、需求拆解、日报撰写 |
-| `paths` | 各类产物路径：需求拆解（`requirementBreakdown`）、日报（`dailyReport`）、知识库（`knowledge`）、方案（`plans`）、改动记录（`logs`/`blogs`）、接口快照（`apiSnapshots`）、视觉路径卡目录（`visualRoutes`）、**界面原型与设计稿**（`uiPrototype`）、**长输出文档**（`outputDocs`） | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照、视觉路径记忆、界面优化设计、各技能的长输出交付（用法见 `开发中规范` Part E，本技能只登记键） |
+| `paths` | 各类产物路径：需求拆解（`requirementBreakdown`）、日报（`dailyReport`）、知识库（`knowledge`）、方案（`plans`）、改动记录（`logs`/`blogs`）、接口快照（`apiSnapshots`）、视觉路径卡目录（`visualRoutes`）、**界面原型与设计稿**（`uiPrototype`）、**长输出文档**（`outputDocs`）、**代码审查报告**（`codeReviewReport`）、**发布预检报告**（`preflightReport`）——后两者值＝含文件名的完整落点，技能只读、不写死 | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照、视觉路径记忆、界面优化设计、各技能的长输出交付、**代码审查 / 发布预检报告**（用法见 `开发中规范` Part E，本技能只登记键） |
 | `devPorts` | 端口段位 / 分配规则（可带 `_note` 写明未定端） | 创建分支（起服务）、类人测试 |
 | `devServers` | **开发服务器地址，有序数组**：`list[]` 每项 `name` / `scope`（`local` \| `shared`）/ `url` / `desc`（可带 `lanUrls`）；`probeBy`（`port` \| `path`）+ `pathPattern`。**第 1 项写本机、后面写共享开发服务器**——起服务前按序查：本机在跑 → 共享服务器已起该需求 → 都没有才自己起 | 类人测试、自测验收、任何需要起服务来测的技能 |
 | `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人测试、测试用例编写、需求拆解（接口查证） |
@@ -129,6 +129,8 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
     "visualRoutes": "Docs/视觉路径卡/",
     "uiPrototype": "Docs/设计稿/",
     "outputDocs": "Docs/输出文档/",
+    "codeReviewReport": "<需求目录>/代码审查.html",
+    "preflightReport": "<需求目录>/发布预检.html",
     "knowledge": {
       "system": "kb-skills",
       "root": "kb/",
@@ -213,7 +215,8 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 - 谁负责 / 通知谁：值在 **md›人员与角色**（真实姓名）；`deployment` 里的 `owner` / `who` 写真实姓名或 agent，不写「相关同学」
 
 ## 向用户交付
-- 长输出文档目录：**只从 json `paths.outputDocs` 读**（缺键 → 按缺项铁律带建议问一次，不设默认）；技能没有固定落点的长内容 / 待取用文案落这里，写完自动打开，细则见通用库 `开发中规范` Part E；**代码审查报告落需求目录 `代码审查.html`、发布预检报告落需求目录 `发布预检.html`，都不落这里**（2026-12-08 用户口径：需求相关产物只落需求目录）
+- 长输出文档目录：**只从 json `paths.outputDocs` 读**（缺键 → 按缺项铁律带建议问一次，不设默认）；技能没有固定落点的长内容 / 待取用文案落这里，细则见通用库 `开发中规范` Part E
+- **代码审查报告 / 发布预检报告**：**分别只从 json `paths.codeReviewReport` / `paths.preflightReport` 读完整落点（含文件名）**；缺键 / 值不对 → 按缺项铁律带建议问一次、写回配置再用，不设默认、不在技能里写死路径、不自行从需求目录推导（2026-12-09 用户口径）
 
 ## 规范源
 - <规范名>：<路径或「技能自带 references/xxx」>
