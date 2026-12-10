@@ -83,7 +83,7 @@ tar -czf skills.tar.gz -C ~/export . # 离线 / 打包给别人
 | 🧩 **需求拆解** | `requirement-breakdown` | 开发前的需求理解 + **开工定级**：功能点 + 边界/歧义/待确认/验收标准，并按硬规则算出**档位 + 门禁清单 + 缺口清单**（六维评分 + 一票升级清单）；不改代码；细则见技能内 `references/定级规则.md` |
 | 🔀 **冲突** | `resolve-merge-conflict` | 本地与远程冲突时：fetch 对照 + 手改修改分支；禁止合入对方/测试分支，禁止整树覆盖 |
 | 🔍 **代码审查** | `full-code-review` | 智能分级审查（L0–L3）+ 改后收尾（影响面清单与回归方法，**用户提出才做**）；**子代理只审不代改，主代理按 `开发中规范` Part F 直接修低风险项**（补测试 / 注释 / 文档 / 不改行为的整理）（**6 维标准内置**：共用 4 维 + 分端 1 维，前端＝影响面与回归 / 后端＝数据一致性与接口契约；先判端再选维度，全栈或重档 6 个）；**改完自主按风险判要不要审，汇报必须写明是否按规范审查过**（第 33 轮）；**报告落点读工作区配置 `paths.codeReview`（目录模板 + `layout.specFile` 文件名规则，技能不写死），内置 HTML 模板支持勾选 / 评论 / 导出处理单 / 版本切换，一个落点一个文件** |
-| 🖥️ **界面审查** | `ui-review-pipeline` | 界面 UI&UX 审查，**两段式**：审查段产出**可视化优化清单**（有哪些问题 / file:line 定位 / 怎样改进）后**必停**；用户审查通过才进修复段（按批准范围修复 → 前后像素证据 → 逐页终验，改进后结果如何；4 个社区 skill 收编内置）；**清单与修复之间必然断连，未经批准不修**；**清单落 HTML 模板（版本切换 + 勾选评论 + 导出处理单），一份需求一份、默认最新** |
+| 🖥️ **UI&UX审查** | `UI&UX审查`（目录 `ui-review-pipeline`） | UI&UX 界面审查，**两段式**：审查段产出**审查报告与优化清单**（有哪些问题 / file:line 定位 / 怎样改进）后**必停**；用户审查通过才进修复段（按批准范围修复 → 前后像素证据 → 逐页终验，改进后结果如何；4 个社区 skill 收编内置）；**清单与修复之间必然断连，未经批准不修**；**清单落 HTML 模板（版本切换 + 勾选评论 + 导出处理单），一份需求一份、默认最新** |
 | 🧰 **HTML工具集** | `agent-html-skills` | 单文件 HTML 产物工具集（19 子技能，f-labs-io 收编，MIT）：原型 / 多方案对比 / 交互 playground / 脑图 / 架构图·ER 图·SVG / 数据浏览器 / 研究报告 / 幻灯片 / 时间线 / 测试清单 / 双向反馈（页面操作回传 agent，需 Node） |
 | 🧭 **调出画面** | `visual-route-memory` | 视觉路径记忆（**只记手法不记结果**）：把进入状态、最短入口、模块 / 按钮 / 点击步骤、取证设置分层记到工作区 `Docs/视觉路径卡/`（索引 + 一画面一文件，按需只读命中的那个，不撑上下文），下次直接复用；载体不限浏览器 |
 | 🧭 **浏览器自动化** | `ego-browser`（外部 CLI） | 本机 Chromium 外壳 + `ego-browser nodejs` 脚本驱动：先 `ego-browser skill` 读当版指南，一次脚本＝一个 TaskSpace，`snapshot()` 给 `@` 引用，取证用 `page.events()`（先 enable network/runtime）；用于一次性页面验收 / 排查取证 / 抓请求体；**不是 Playwright、不替代单测、不进 CI**；**新坑 / 新手法记工作区 `经验与记忆/`** |
@@ -148,7 +148,7 @@ agent-skills/
 ├── visual-route-memory/         # 视觉路径记忆：只记手法（进入状态 + 最短入口 + 取证设置），经验落工作区视觉路径卡，含 references/ 模板
 ├── impact-surface-audit/         # 最终影响面审计（强触发词）
 ├── full-code-review/             # 代码审查：智能分级 L0–L3 + 影响面与回归（5 维标准内置）
-├── ui-review-pipeline/           # 界面审查：四阶段流水线（4 个社区 skill 收编内置）
+├── ui-review-pipeline/           # UI&UX审查（目录技术名）：两段式流水线（4 个社区 skill 收编内置）
 ├── edithere/                     # 截图标注：EditHere 圈选反馈 → 改码 → 只刷受影响截图（Inginnng/EditHere 收编，含本机路径记录）
 ├── agent-html-skills/            # HTML工具集：19 个单文件 HTML 子技能（f-labs-io 收编）
 ├── report-pipeline/              # 日报：共享日报采集与共写
@@ -323,7 +323,7 @@ Claude Code 会自动发现并加载 `SKILL.md` 文件中定义的技能。技�
 
 与 guardrails **分工**：guardrails 管改中与调试；本技能影响面回归维管改后防间接漂移。
 
-- **界面类报告载体（2026-12-09）**：界面优化清单用 `ui-review-pipeline/references/界面优化清单报告模板.html`；原型设计说明用 `ui-ux-redesign/references/原型设计说明报告模板.html`（只承载原型之外的信息，原型页用正文链接指向）。两者与代码审查报告同款骨架：版本切换、默认最新、勾选评论、导出处理单、回写；落 `paths.uiPrototype` 目录模板，文件名按 `layout.specFile` 规范，不写死路径。
+- **界面类报告载体（2026-12-09）**：审查报告与优化清单用 `ui-review-pipeline/references/审查报告与优化清单模板.html`；原型设计说明用 `ui-ux-redesign/references/原型设计说明报告模板.html`（只承载原型之外的信息，原型页用正文链接指向）。两者与代码审查报告同款骨架：版本切换、默认最新、勾选评论、导出处理单、回写；落 `paths.uiPrototype` 目录模板，文件名按 `layout.specFile` 规范，不写死路径。
 - **报告载体（2026-12-08）**：L2 / L3 报告写进技能内置 `references/代码审查报告模板.html`，落点读工作区配置 `paths.codeReview`（目录模板 + `layout.specFile` 文件名规则，技能不写死）；新审查作为新版本插在最上面，默认选中最新；用户勾选 + 评论 → 导出处理单 → agent 回写同一份文件，不另存新文件、不建 index 入口。
 
 #### 9. 测试用例编写（test-case-authoring）

@@ -40,6 +40,7 @@ agent 只改下面 4 处：
 同类多份加后缀区分、不建类型子目录；不写死路径与文件名，缺键按工作区配置铁律问一次并写回。
 禁止：裸 <script> 可执行代码进正文；改动本模板的样式与脚本；新建 index 入口；把原型代码塞进本文件。
 自检：浏览器打开 #selftest，横幅应全为 PASS。
+分级与折叠（2026-12-09）：高 / P0 红粗边并默认展开；中 / P1 橙边、低 / P2 灰边，默认折叠。每条头部有「展开 / 收起」按钮，顶部「展开全部 / 按重要性折叠」批量切换；折叠状态记在本机，不影响勾选与导出。
 -->
 <html lang="zh-CN" data-report-type="prototype">
 <head>
@@ -83,6 +84,11 @@ agent 只改下面 4 处：
   --c39: #1d4ed8;
   --c4: #1f2329;
   --c40: #fde68a;
+  --c41: #b91c1c;
+  --c42: #fff1f2;
+  --c43: #c2410c;
+  --c44: #fff7ed;
+  --c45: #64748b;
   --c5: #6b7280;
   --c6: #111827;
   --c7: #2563eb;
@@ -131,19 +137,12 @@ body.is-scrolled .report-meta { display: none; }
 body.is-scrolled .title-row h1 { font-size: var(--fs-16); }
 body.is-scrolled .report-sub { font-size: var(--fs-13); }
 .tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
-.tabs { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 460px; }
-.tab { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--c12); }
-.tab .tab-id { font: 700 12px var(--mono); }
-.tab .tab-title { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-13); }
-.tab.is-active { background: var(--brand); border-color: var(--brand); color: var(--c12); }
 .count { font-size: var(--fs-12); line-height: 18px; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
 .count-open { background: var(--open-bg); color: var(--open-fg); }
 .count-done { background: var(--c13); color: var(--c14); }
-.tab .tag { font-size: var(--fs-11); line-height: 18px; padding: 0 6px; border-radius: 4px; background: var(--c15); color: var(--c16); white-space: nowrap; }
-.tab.is-active .count-open, .tab.is-active .count-done, .tab.is-active .tag { background: rgba(255,255,255,.22); color: var(--c12); }
-.tab.is-history { order: 2; }
-.tab-history-toggle { display: inline-flex; align-items: center; order: 1; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--c12); color: var(--muted); font-size: var(--fs-13); }
-.tabs:not(.show-history) .tab.is-history { display: none; }
+.version-pick { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.version-pick label { flex: none; font-size: var(--fs-13); color: var(--muted); }
+.version-select { flex: 1 1 320px; min-width: 220px; max-width: 520px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--c12); color: var(--text); font-size: var(--fs-13); cursor: pointer; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .filters { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .filters button { border: 0; background: var(--c12); padding: 5px 12px; color: var(--muted); }
@@ -153,6 +152,8 @@ body.is-scrolled .report-sub { font-size: var(--fs-13); }
 .btn:hover { border-color: var(--c17); }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--c12); font-weight: 600; }
 .btn.primary:disabled { opacity: .4; }
+.btn.quick { border-color: var(--c25); background: var(--c26); color: var(--c39); font-weight: 600; }
+.btn.quick:disabled { opacity: .45; }
 #banner { padding-bottom: 10px; }
 #banner:empty { display: none; }
 .banner { padding: 10px 14px; border-radius: 10px; font-size: var(--fs-14); white-space: pre-wrap; }
@@ -186,6 +187,17 @@ body.filter-done .version > .item.done { display: block; }
 .item:not(.done) { cursor: pointer; }
 .item .note-row, .item .records, .item .exported { cursor: default; }
 .item.picked { border-color: var(--c25); box-shadow: 0 0 0 3px var(--c26); }
+/* 重要性分级：高/P0 红、中/P1 橙、低/P2 灰；高展开、中低折叠 */
+.item[data-level="高"], .item[data-level="P0"] { border-left-width: 6px; border-left-color: var(--c41); }
+.item[data-level="高"] > .item-head, .item[data-level="P0"] > .item-head { background: var(--c42); }
+.item[data-level="中"], .item[data-level="P1"] { border-left-width: 4px; border-left-color: var(--c43); }
+.item[data-level="中"] > .item-head, .item[data-level="P1"] > .item-head { background: var(--c44); }
+.item[data-level="低"], .item[data-level="P2"] { border-left-color: var(--c45); }
+.item > .item-head .fold-btn { margin-left: auto; flex: none; font-size: var(--fs-12); line-height: 22px; padding: 0 10px; border: 1px solid var(--c17); border-radius: 6px; background: var(--c12); color: var(--c14); cursor: pointer; }
+.item > .item-head .fold-btn:hover { background: var(--c28); }
+.item.folded { padding-bottom: 0; }
+.item.folded > .item-head { padding-bottom: 12px; }
+.item.folded > .item-body, .item.folded > .records, .item.folded > .note-row, .item.folded > .exported { display: none; }
 .item.done { order: 4; border-left-color: var(--c27); }
 .item.superseded { opacity: .72; }
 .item > .resolution { display: none; }
@@ -199,6 +211,7 @@ body.filter-done .version > .item.done { display: block; }
 .chip.lvl-高, .chip.lvl-P0 { background: var(--c29); color: var(--c20); }
 .chip.lvl-中, .chip.lvl-P1 { background: var(--c30); color: var(--c31); }
 .chip.lvl-低, .chip.lvl-P2 { background: var(--c15); color: var(--c16); }
+.chip.lvl-高, .chip.lvl-P0, .chip.lvl-中, .chip.lvl-P1 { font-weight: 700; padding: 2px 10px; font-size: var(--fs-13); }
 .item-title { flex: 1 1 260px; font-weight: 600; }
 .badge { flex: none; font-size: var(--fs-12); line-height: 22px; padding: 0 10px; border-radius: 999px; white-space: nowrap; }
 .st-pending, .st-external { background: var(--open-bg); color: var(--open-fg); }
@@ -233,6 +246,9 @@ body.filter-done .version > .item.done { display: block; }
 .record .md { flex: 1 1 auto; min-width: 0; }
 .record .md p { margin: 0; }
 .note-row { margin: 10px 0 0 28px; }
+.note-quick { display: flex; gap: 8px; margin-top: 6px; }
+.note-quick button { padding: 3px 10px; font-size: var(--fs-12); line-height: 20px; border: 1px solid var(--c25); border-radius: 6px; background: var(--c26); color: var(--c39); font-weight: 600; cursor: pointer; }
+.note-quick button:hover { filter: brightness(.96); }
 .note { display: block; width: 100%; min-height: 46px; resize: vertical; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--c38); color: var(--text); font-family: inherit; font-size: var(--fs-14); line-height: 1.6; }
 .note:focus { outline: 2px solid var(--c22); border-color: var(--c25); background: var(--c12); }
 .exported { margin: 8px 0 0 28px; display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px; border: 1px dashed var(--c25); border-radius: 8px; background: var(--c21); font-size: var(--fs-14); }
@@ -251,7 +267,6 @@ body.filter-done .version > .item.done { display: block; }
 @media (max-width: 720px) {
   .item-body, .records, .note-row, .exported { margin-left: 0; }
   .item-title { flex-basis: 100%; order: 5; }
-  .tab .tab-title { max-width: 130px; }
 }</style>
 </head>
 <body>
@@ -262,13 +277,14 @@ body.filter-done .version > .item.done { display: block; }
     <p class="report-meta">最近更新：<time id="report-updated">2026-01-01 00:00</time> · <span id="report-path"></span></p>
   </div>
   <div class="wrap tool-row">
-    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="version-pick"><label for="version-select">报告版本</label><select class="version-select" id="version-select" aria-label="选择报告版本"></select></div>
     <div class="tools">
       <div class="filters" id="filters"></div>
+      <button class="btn" id="btn-fold" type="button" title="按重要性折叠：高优先级展开，中低优先级收起">展开全部</button>
       <button class="btn" id="btn-select" type="button" title="勾选当前版本的全部待处理条目">全选待处理</button>
       <button class="btn" id="btn-clear" type="button">清空</button>
-      <button class="btn" id="btn-advise" type="button" title="给勾选条目统一填评论「按建议修复」，再按普通流程导出" disabled>按建议修复</button>
-      <button class="btn" id="btn-ignore" type="button" title="给勾选条目统一填评论「忽略」，再按普通流程导出" disabled>忽略</button>
+      <button class="btn quick" id="btn-advise" type="button" title="给勾选条目统一填评论「按建议修复」，再按普通流程导出" disabled>按建议修复</button>
+      <button class="btn quick" id="btn-ignore" type="button" title="给勾选条目统一填评论「忽略」，再按普通流程导出" disabled>忽略</button>
       <button class="btn primary" id="btn-export" type="button" disabled>导出选中（<span id="sel-count">0</span>）</button>
     </div>
   </div>
@@ -341,6 +357,8 @@ body.filter-done .version > .item.done { display: block; }
   function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function nowStr() { return fmt(new Date()); }
   function stLabel(st) { var s = STATUS[st] || STATUS.pending; return s.label[TYPE] || s.label['code-review']; }
+  var DIM_CN = { 'code-reviewer': '通用代码审查', 'silent-failure-hunter': '静默失败', 'type-design-analyzer': '类型契约', 'test-quality': '测试质量', 'impact-regression': '影响面与回归', 'backend-data-audit': '后端数据一致性' };
+  function dimText(d) { return DIM_CN[d] || d; }
   function stKind(st) { return (STATUS[st] || STATUS.pending).kind; }
   function reportPath() {
     if (location.protocol === 'file:') { try { return decodeURIComponent(location.pathname); } catch (e) { return location.pathname; } }
@@ -475,7 +493,7 @@ body.filter-done .version > .item.done { display: block; }
 
   /* ---------- 读取报告结构 ---------- */
   var main = document.getElementById('versions');
-  var tabsEl = document.getElementById('tabs');
+  var versionSel = document.getElementById('version-select');
   var filtersEl = document.getElementById('filters');
   var bannerEl = document.getElementById('banner');
   var selCountEl = document.getElementById('sel-count');
@@ -522,6 +540,24 @@ body.filter-done .version > .item.done { display: block; }
       box.appendChild(row);
     });
   }
+  /* ---------- 按重要性折叠：高展开、中低收起；手动可切，状态记本机 ---------- */
+  function isHigh(it) { return it.level === '高' || it.level === 'P0'; }
+  function defaultFolded(it) {
+    if (stKind(it.status) === 'done') return true;
+    if (isHigh(it)) return false;
+    return it.level === '中' || it.level === 'P1' || it.level === '低' || it.level === 'P2';
+  }
+  function setFold(it, folded) {
+    if (!it.fold) return;
+    it.el.classList.toggle('folded', folded);
+    it.fold.textContent = folded ? '\u25b8 展开' : '\u25be 收起';
+    sSet('fold:' + it.id, folded ? '1' : '0');
+  }
+  function applyFoldMode(mode) {
+    allItems().forEach(function (it) { setFold(it, mode === 'importance' ? defaultFolded(it) : false); });
+    var b = document.getElementById('btn-fold');
+    if (b) b.textContent = mode === 'importance' ? '展开全部' : '按重要性折叠';
+  }
   function enhanceItem(a, v) {
     var it = {
       el: a, ver: v, id: a.getAttribute('data-id') || '', status: a.getAttribute('data-status') || 'pending',
@@ -554,9 +590,15 @@ body.filter-done .version > .item.done { display: block; }
     }
     head.appendChild(el('span', 'item-id', it.id));
     if (it.level) head.appendChild(el('span', 'chip lvl-' + it.level, it.level));
-    if (it.dim) head.appendChild(el('span', 'chip', it.dim));
+    if (it.dim) head.appendChild(el('span', 'chip', dimText(it.dim)));
     head.appendChild(el('span', 'item-title', it.title || '（缺标题）'));
     head.appendChild(el('span', 'badge st-' + it.status, stLabel(it.status)));
+    var fold = el('button', 'fold-btn', '\u25be 收起');
+    fold.type = 'button';
+    fold.title = '展开 / 收起这条问题';
+    fold.addEventListener('click', function (e) { e.stopPropagation(); setFold(it, !a.classList.contains('folded')); });
+    head.appendChild(fold);
+    it.fold = fold;
     a.insertBefore(head, a.firstChild);
     it.cb = cb;
 
@@ -583,7 +625,18 @@ body.filter-done .version > .item.done { display: block; }
         }
       });
       if (ta.value && it.cb) { it.cb.checked = true; it.el.classList.add('picked'); }
-      row.appendChild(ta); a.appendChild(row);
+      var qa = el('div', 'note-quick');
+      ['按建议修复', '忽略'].forEach(function (word) {
+        var q = el('button', '', word); q.type = 'button'; q.title = '在当前条目评论中填「' + word + '」并勾选';
+        q.onclick = function (e) {
+          e.stopPropagation();
+          ta.value = word; sSet('draft:' + it.id, word);
+          if (it.cb && !it.cb.checked) { it.cb.checked = true; it.el.classList.add('picked'); }
+          ta.focus(); updateSel();
+        };
+        qa.appendChild(q);
+      });
+      row.appendChild(ta); row.appendChild(qa); a.appendChild(row);
     }
     it.note = ta; it.chip = chip;
     refreshExported(it);
@@ -592,6 +645,8 @@ body.filter-done .version > .item.done { display: block; }
     if (it.status === 'superseded') a.classList.add('superseded');
     a.style.order = stKind(it.status) === 'open' ? 2 : 4;
     a.id = it.id;
+    var savedFold = sGet('fold:' + it.id);
+    setFold(it, savedFold === '1' || (savedFold !== '0' && defaultFolded(it)));
     return it;
   }
 
@@ -634,34 +689,15 @@ body.filter-done .version > .item.done { display: block; }
     v.items.forEach(function (it) { if (stKind(it.status) === 'open') c.open++; else c.done++; });
     return c;
   }
-  function historyToggleText() {
-    var n = Math.max(0, versions.length - 1);
-    return tabsEl.classList.contains('show-history') ? '收起历史 ▴' : '历史版本（' + n + '） ▾';
-  }
-  function renderTabs() {
-    tabsEl.innerHTML = '';
-    tabsEl.classList.remove('show-history');
+  function renderVersionOptions() {
+    versionSel.innerHTML = '';
     versions.forEach(function (v, idx) {
       var c = counts(v);
-      var b = el('button', 'tab' + (idx > 0 ? ' is-history' : '')); b.type = 'button'; b.setAttribute('role', 'tab');
-      b.appendChild(el('span', 'tab-id', v.id));
-      b.appendChild(el('span', 'tab-title', v.title));
-      b.appendChild(el('span', 'count count-open', '待处理 ' + c.open));
-      b.appendChild(el('span', 'count count-done', '已处理 ' + c.done));
-      b.appendChild(el('span', 'tag', idx === 0 ? '最新' : '历史'));
-      b.onclick = function () { selectVersion(v.id, true); };
-      v.tab = b;
-      tabsEl.appendChild(b);
+      var o = el('option', '', v.id + ' · ' + v.title + ' ｜ 待处理 ' + c.open + ' / 已处理 ' + c.done + (idx === 0 ? '（最新）' : ''));
+      o.value = v.id;
+      versionSel.appendChild(o);
     });
-    if (versions.length > 1) {
-      var t = el('button', 'tab-history-toggle', historyToggleText()); t.type = 'button';
-      t.onclick = function () {
-        tabsEl.classList.toggle('show-history');
-        t.textContent = historyToggleText();
-      };
-      tabsEl.appendChild(t);
-      tabsEl.historyToggle = t;
-    } else { tabsEl.historyToggle = null; }
+    versionSel.onchange = function () { selectVersion(this.value, true); };
   }
   function renderFilters() {
     filtersEl.innerHTML = '';
@@ -693,11 +729,8 @@ body.filter-done .version > .item.done { display: block; }
     if (!v) return;
     if (current !== v && !counts(v).open) v.el.classList.add('show-done');
     current = v;
-    versions.forEach(function (x) { x.el.hidden = (x !== v); if (x.tab) x.tab.classList.toggle('is-active', x === v); });
-    if (v !== versions[0] && tabsEl.historyToggle) {
-      tabsEl.classList.add('show-history');
-      tabsEl.historyToggle.textContent = historyToggleText();
-    }
+    versions.forEach(function (x) { x.el.hidden = (x !== v); });
+    versionSel.value = v.id;
     try { history.replaceState(null, '', '#' + v.id); } catch (e) {}
     renderFilters();
     if (scroll) window.scrollTo(0, 0);
@@ -776,6 +809,9 @@ body.filter-done .version > .item.done { display: block; }
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }, 1500);
   };
+  document.getElementById('btn-fold').onclick = function () {
+    applyFoldMode(this.textContent === '展开全部' ? 'all' : 'importance');
+  };
   document.getElementById('btn-select').onclick = function () {
     if (!current) return;
     current.items.forEach(function (it) { if (it.cb && stKind(it.status) === 'open') { it.cb.checked = true; it.el.classList.add('picked'); } });
@@ -809,15 +845,15 @@ body.filter-done .version > .item.done { display: block; }
     var items = allItems();
     t('版本按时间从新到旧', versions.length >= 1 && versions.every(function (v, i) { return i === 0 || versions[i - 1].time >= v.time; }), versions.map(function (v) { return v.id; }).join(','));
     t('默认选中最新版', current === versions[0], current && current.id);
-    t('页签数 = 版本数', tabsEl.querySelectorAll('.tab').length === versions.length);
-    t('历史页签默认折叠', versions.length < 2 || (!!$('#tabs .tab-history-toggle') && !tabsEl.classList.contains('show-history') && $$('#tabs .tab.is-history').length === versions.length - 1));
+    t('版本下拉项数 = 版本数', versionSel.options.length === versions.length);
+    t('版本下拉默认选中最新', !!versionSel.value && versionSel.value === versions[0].id && versionSel.options[0].text.indexOf('最新') >= 0);
     t('条目编号唯一', (function () { var seen = {}, ok = true; items.forEach(function (it) { if (!it.id || seen[it.id]) ok = false; seen[it.id] = 1; }); return ok; })(), items.length + ' 条');
     t('结构自检无报错', problems.length === 0, problems.join('；'));
     t('Markdown 已渲染', items.length > 0 && items.every(function (it) { var b = $('.item-body', it.el); return b && b.innerHTML.trim().length > 0; }), '');
     var bad = [];
     $$('.item-body *, .summary *').forEach(function (n) { if (!OK_TAGS.test(n.tagName)) bad.push(n.tagName); });
     t('正文里的尖括号未被当成标签', bad.length === 0, bad.join(','));
-    t('版本页签与分组标题已生成', !!($('#tabs .tab') && current && current.ghOpen && current.ghDone), '');
+    t('版本下拉与分组标题已生成', !!(versionSel.options.length && current && current.ghOpen && current.ghDone), '');
     t('最新版计数', current ? (function () { var c = counts(current); return c.all === current.items.length && c.open + c.done === c.all; })() : false, current ? JSON.stringify(counts(current)) : '');
     t('历史版计数', versions.every(function (v) { var c = counts(v); return c.all === v.items.length && c.open + c.done === c.all; }), versions.map(function (v) { return v.id + ':' + JSON.stringify(counts(v)); }).join(' '));
     t('承接链接目标存在', $$('.item-body .carry').every(function (a) { var id = a.hash.replace('#', ''); return items.some(function (it) { return it.id === id; }); }), '');
@@ -828,6 +864,31 @@ body.filter-done .version > .item.done { display: block; }
     t('有评论的条目自动勾选', openItems.every(function (it) { return !it.note.value || (it.cb && it.cb.checked); }), openItems.length + ' 条待处理');
     t('截图直接渲染成可点开的图片', /<a[^>]*><img[^>]*><\/a>/.test(inline('![测试](/tmp/x.png)')), '');
     t('按建议修复按钮存在', !!$('#btn-advise'), '');
+    t('每条待处理卡片有快捷按钮', openItems.every(function (it) { return $$('.note-quick button', it.el).length === 2; }), openItems.length + ' 条待处理');
+    t('卡片快捷按钮填评论并勾选', (function () {
+      var target = openItems.filter(function (it) { return it.cb; })[0];
+      if (!target) return false;
+      var q = $('.note-quick button', target.el); if (!q) return false;
+      q.click();
+      var ok = target.note.value === '按建议修复' && target.cb.checked && !$('#modal');
+      target.note.value = ''; sDel('draft:' + target.id); target.cb.checked = false; target.el.classList.remove('picked');
+      return ok;
+    })(), '');
+    t('维度标签显示中文名', dimText('code-reviewer') === '通用代码审查' && dimText('backend-data-audit') === '后端数据一致性' && dimText('交互') === '交互', '');
+    var lvItems = items.filter(function (it) { return /^(高|中|低|P0|P1|P2)$/.test(it.level); });
+    t('按重要性分级折叠', !!$('#btn-fold') && lvItems.length > 0 && lvItems.every(function (it) {
+      var folded = it.el.classList.contains('folded');
+      return isHigh(it) ? !folded : folded;
+    }), lvItems.map(function (it) { return it.id + ':' + it.level + (it.el.classList.contains('folded') ? '(收)' : '(展)'); }).join(' '));
+    t('展开全部按钮可切换', (function () {
+      var b = $('#btn-fold'); if (!b) return false;
+      var before = b.textContent;
+      b.click();
+      var ok = allItems().every(function (it) { return !it.el.classList.contains('folded'); });
+      b.click();
+      return ok && b.textContent === before;
+    })(), '');
+
     t('忽略按钮存在', !!$('#btn-ignore'), '');
     t('忽略等同评论', (function () {
       var target = openItems.filter(function (it) { return it.cb && !it.note.value; })[0];
@@ -888,7 +949,7 @@ body.filter-done .version > .item.done { display: block; }
     }
   }
 
-  renderTabs();
+  renderVersionOptions();
   applyHash();
   window.addEventListener('hashchange', applyHash);
 })();
