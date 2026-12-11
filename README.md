@@ -83,8 +83,8 @@ tar -czf skills.tar.gz -C ~/export . # 离线 / 打包给别人
 | 🧩 **需求拆解** | `requirement-breakdown` | 开发前的需求理解 + **开工定级**：功能点 + 边界/歧义/待确认/验收标准，并按硬规则算出**档位 + 门禁清单 + 缺口清单**（六维评分 + 一票升级清单）；不改代码；细则见技能内 `references/定级规则.md` |
 | 🔀 **冲突** | `resolve-merge-conflict` | 本地与远程冲突时：fetch 对照 + 手改修改分支；禁止合入对方/测试分支，禁止整树覆盖 |
 | 🤖 **开发委派** | `ade-delegation`（原 `codex-developer-delegation`） | 调用方当产品经理、配置的 ADE 工具当开发者：**工具从工作区配置 `ade.tools` 读、顺序即优先级**（如 `[codex, pi]` 先 codex 不可用换 pi；只 `[pi]` 直接派 pi），每个工具的模型 / 思考强度也从配置读、不写死；非常简单的机械小改调用方直接做；全部工具不可用调用方自己接手。配置写法见技能内 `references/工作区配置手册.md` |
-| 🎯 **一步到位** | `one-shot-delivery` | **一次授权跑完整条链**：需求要点与验收方式已定后，用户说「一步到位」→ 创建 TAPD（如无，tapd-requirement-writing）→ 创建需求分支（如无，create-requirement-branch）→ 开发（开发中规范 + java-coding-standards + ade-delegation）→ 启动本地服务器（配置 `devServers`）→ 视觉验收①（视觉路径记忆 + 类人测试）→ 代码审查与修复循环（full-code-review 强制 L3，**主 agent 筛选后修、靠筛选收敛、上限 10 轮**）→ 视觉二次验收（验证修复无破坏）→ 推送（生成提交，**时机自主、次数不限、总结前必须推成**）→ 总结（总结工作）。只做编排与门禁，细则全按现有技能；只在门禁失败 / 待拍板 / 不收敛时停 | 说「一步到位 / 一次做完 / 不用问我做完为止 / 全程走完」 |
-| ☕ **Java规范** | `java-coding-standards` | 阿里巴巴 Java 开发规范（P3C，黄山版）：生成 / 评审 / 重构 / 规范检查按权威条款给依据和可执行检查流程；触发词 Java 规范 / 阿里规约 / P3C。来源市场安装（`_skillhub_meta.json`），已收编源仓 |
+| 🎯 **一步到位** | `one-shot-delivery` | **一次授权跑完整条链**：需求要点与验收方式已定后，用户说「一步到位」→ 创建 TAPD（如无，tapd-requirement-writing）→ 创建需求分支（如无，create-requirement-branch）→ 开发（开发中规范，Java 走其中 Java 分支的阿里 P3C + ade-delegation）→ 启动本地服务器（配置 `devServers`）→ 视觉验收①（视觉路径记忆 + 类人测试）→ 代码审查与修复循环（full-code-review 强制 L3，**主 agent 筛选后修、靠筛选收敛、上限 10 轮**）→ 视觉二次验收（验证修复无破坏）→ 推送（生成提交，**时机自主、次数不限、总结前必须推成**）→ 总结（总结工作）。只做编排与门禁，细则全按现有技能；只在门禁失败 / 待拍板 / 不收敛时停 | 说「一步到位 / 一次做完 / 不用问我做完为止 / 全程走完」 |
+| ☕ **Java规范** | 已并入 `development-guardrails`（Java 分支 5b） | 阿里巴巴 Java 开发规范（P3C，黄山版）：写 Java 代码时由开发中规范指到 `references/java-coding-standards/`，按权威条款生成 / 评审 / 重构 / 检查；不再单列技能 |
 | 🔍 **代码审查** | `full-code-review` | 智能分级审查（L0–L3）+ 改后收尾（影响面清单与回归方法，**用户提出才做**）；**子代理只审不代改，主代理按 `开发中规范` Part F 直接修低风险项**（补测试 / 注释 / 文档 / 不改行为的整理）（**6 维标准内置**：共用 4 维 + 分端 1 维，前端＝影响面与回归 / 后端＝数据一致性与接口契约；先判端再选维度，全栈或重档 6 个）；**改完自主按风险判要不要审，汇报必须写明是否按规范审查过**（第 33 轮）；**报告落点读工作区配置 `paths.codeReview`（目录模板 + `layout.specFile` 文件名规则，技能不写死），内置 HTML 模板支持勾选 / 评论 / 导出处理单 / 版本切换，一个落点一个文件** |
 | 🖥️ **UI&UX审查** | `UI&UX审查`（目录 `ui-review-pipeline`） | UI&UX 界面审查，**两段式**：审查段产出**审查报告与优化清单**（有哪些问题 / file:line 定位 / 怎样改进）后**必停**；用户审查通过才进修复段（按批准范围修复 → 前后像素证据 → 逐页终验，改进后结果如何；4 个社区 skill 收编内置）；**清单与修复之间必然断连，未经批准不修**；**清单落 HTML 模板（版本切换 + 勾选评论 + 导出处理单），一份需求一份、默认最新** |
 | 🧰 **HTML工具集** | `agent-html-skills` | 单文件 HTML 产物工具集（19 子技能，f-labs-io 收编，MIT）：原型 / 多方案对比 / 交互 playground / 脑图 / 架构图·ER 图·SVG / 数据浏览器 / 研究报告 / 幻灯片 / 时间线 / 测试清单 / 双向反馈（页面操作回传 agent，需 Node） |
@@ -142,7 +142,7 @@ agent-skills/
 ├── summarize-work/               # 总结：日报素材 + 知识沉淀 + API 快照 三路条件挂载
 ├── record-change-log/            # 改动/问题沉淀：短记 Logs/ + 长记 Blogs/
 ├── record-development-blog/      # 兼容壳：已并入 record-change-log
-├── development-guardrails/       # 开发中规范
+├── development-guardrails/       # 开发中规范（含 Java 分支：references/java-coding-standards/ 阿里 P3C 黄山版）
 ├── ui-ux-redesign/               # 界面优化设计：UI/UX 诊断 → 方案 → 可视化原型（单文件 HTML）
 ├── change-advice/                # 修改建议（不改代码）
 ├── api-snapshot/                 # 接口快照：请求/响应落盘，供回归 diff 与 mock
@@ -152,7 +152,6 @@ agent-skills/
 ├── impact-surface-audit/         # 最终影响面审计（强触发词）
 ├── ade-delegation/               # 开发委派：从工作区配置 ade.tools 按顺序选 ADE 工具（Codex/pi），模型与思考强度也读配置；含 references/工作区配置手册.md
 ├── one-shot-delivery/            # 一步到位交付：开发→起服务→视觉验收→审查筛选修复循环（上限10轮）→复验→推送→总结的编排与门禁
-├── java-coding-standards/        # 阿里巴巴 Java 开发规范（P3C 黄山版）：生成/评审/重构/规范检查
 ├── full-code-review/             # 代码审查：智能分级 L0–L3 + 影响面与回归（5 维标准内置）
 ├── ui-review-pipeline/           # UI&UX审查（目录技术名）：两段式流水线（4 个社区 skill 收编内置）
 ├── edithere/                     # 截图标注：EditHere 圈选反馈 → 改码 → 只刷受影响截图（Inginnng/EditHere 收编，含本机路径记录）
@@ -311,9 +310,9 @@ Claude Code 会自动发现并加载 `SKILL.md` 文件中定义的技能。技�
 |---|---|
 | **User Rules** | 强制「先 Read development-guardrails」 |
 | **Skill description** | 匹配改代码/调试/修复等任务，提示必须 Read |
-| **Skill 正文** | 改代码前硬约束（7 条）+ Part A 注释 + Part B 调试埋点 + Part D 交付取证 + Part E 长输出 + Part F 审查后处置 |
+| **Skill 正文** | 改代码前硬约束（7 条 + Java 分支 5b）+ Part A 注释 + Part B 调试埋点 + Part D 交付取证 + Part E 长输出 + Part F 审查后处置 |
 
-- **改代码前硬约束（7 条，任何时候生效）**：1-3 角色与测试边界（测试与实现分离 / 不为过测改测试 / 测试目录默认禁改）、4 平台边界、5 语言与文件类型（TS 仓新文件一律 `.ts`/`.tsx`）、6 身份守卫（多会话并行写共享面前核对需求 id）、7 分支纪律（只在 dev 分支写代码）
+- **改代码前硬约束（7 条 + Java 分支 5b，任何时候生效）**：1-3 角色与测试边界（测试与实现分离 / 不为过测改测试 / 测试目录默认禁改）、4 平台边界、5 语言与文件类型（TS 仓新文件一律 `.ts`/`.tsx`）、**5b Java 语言分支（写 / 改 / 评审 Java 必读 `references/java-coding-standards/Java编码规范.md`，阿里 P3C 黄山版）**、6 身份守卫（多会话并行写共享面前核对需求 id）、7 分支纪律（只在 dev 分支写代码）
 - **Part A 代码注释守卫**：任何代码修改
 - **Part B 问题调试控制台埋点**：问题未完整解决或缺少运行时证据时，复现全程静默采集，完成后统一输出一份诊断报告
 - **Part D 交付取证（改完不等于验完）**：合线后 / 置「已解决」前 / 被点名复验 / 当天收尾——先有一条别人能照着复现的现场结论（在哪 + 怎么操作 + 看到什么），本机用例全绿不算验过

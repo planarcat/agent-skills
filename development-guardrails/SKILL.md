@@ -1,6 +1,6 @@
 ---
 name: development-guardrails
-description: "Mandatory guardrails before editing source code. ALWAYS Read this SKILL.md before the first Write/Edit on application source (listing ≠ compliance). Parts: A, every code change — necessary, restrained comments. B, debugging (bug unresolved, fix incomplete, no evidence, user says still broken) — evidence first, no blind changes. D, after merge, before closing a ticket, on re-verification, end of day — one reproducible on-site conclusion; green tests ≠ verification. E, every reply, code or not — long output (30+ lines, big tables, several code blocks) or copy-destined text (TAPD / Feishu / IM, commits, prompts, commands) MUST go into a document and auto-open; chat keeps only the conclusion and the path. F, after a review — fix non-behavioral items (tests, comments, docs, dead code, lint) directly, no asking. Also identity guard (核对本会话需求 id). Use for 修改代码, 写代码, 实现, 修复, bug, 报错, 调试, 埋点, 重构, refactor, fix, patch, implement, 开发中规范, @开发中规范, 验收, 复验, 现场结论, 置已解决, 上线后核对, 汇报, 输出, 长输出, 可复制文案, 自动打开, 写成文档."
+description: "Mandatory guardrails before editing source code. ALWAYS Read this SKILL.md before the first Write/Edit on application source (listing ≠ compliance). Parts: A, every code change — necessary, restrained comments. B, debugging (bug unresolved, fix incomplete, no evidence, user says still broken) — evidence first, no blind changes. D, after merge, before closing a ticket, on re-verification, end of day — one reproducible on-site conclusion; green tests ≠ verification. E, every reply, code or not — long output (30+ lines, big tables, several code blocks) or copy-destined text (TAPD / Feishu / IM, commits, prompts, commands) MUST go into a document and auto-open; chat keeps only the conclusion and the path. F, after a review — fix non-behavioral items (tests, comments, docs, dead code, lint) directly, no asking. Also identity guard (核对本会话需求 id). Use for 修改代码, 写代码, 实现, 修复, bug, 报错, 调试, 埋点, 重构, refactor, fix, patch, implement, 开发中规范, @开发中规范, 验收, 复验, 现场结论, 置已解决, 上线后核对, 汇报, 输出, 长输出, 可复制文案, 自动打开, 写成文档. Java 语言分支（2026-12-11 并入阿里 P3C 黄山版规范）：写 / 改 / 评审 Java 代码、用户说 Java 规范 / 阿里规约 / P3C 时，必须先 Read references/java-coding-standards/Java编码规范.md 并按其三级规约执行. Use for Java 规范, 阿里规约, P3C, 写 Java, Java 代码评审, Java 代码质量."
 ---
 
 # 开发中规范
@@ -33,6 +33,8 @@ Skill 出现在 `available_skills` **不等于**已遵守。必须按下列顺�
 | 已有审查结论要落地（自己复查 / `代码审查` 产出） | 视改动 | 视 B.3 | — | ✅ 低风险项直修 |
 | 纯读代码、只解释、不改文件 | — | — | — | — |
 | 用户明确「先别改」 | — | — | — | — |
+
+**写 Java 代码另加硬约束 5b**：只要涉及 `.java` 文件，无论命中哪个场景，必读 `references/java-coding-standards/Java编码规范.md`（阿里 P3C 黄山版）并按其规约执行。
 
 **Part F 不看有没有先改代码**：只要有审查结论要落地就适用——低风险项直接改，见下方第四问。
 
@@ -129,6 +131,16 @@ Skill 出现在 `available_skills` **不等于**已遵守。必须按下列顺�
 - **豁免项**：`.d.ts` 声明文件按需新增；工具链强制要求后缀的配置文件（仓内本来就是 `.js` 的 `*.config.js`、`.eslintrc.js` 等）沿用既有后缀。
 - **收尾自检**：diff 里每个新增源码文件的后缀都与仓内基建一致；**若出现了新增 `.js`，必须能说出属于上表第二行或豁免项的理由**，否则补一个 `.ts` 版本替换掉。
 - 本仓无 TS 基建却按需求该上 TS → **只报不修**（写进收尾说明让用户决定），与「仓缺能力只报不修」同源。
+### 5b Java 语言分支（写 Java 时取 P3C 规范 · 2026-12-11 用户口径）
+
+**写 / 改 / 评审 Java 代码（`.java`、Java 项目）时，除本规范各 Part 外，必须先 Read `references/java-coding-standards/Java编码规范.md`（阿里巴巴 Java 开发规范 P3C 黄山版），按它的【强制】/【推荐】/【参考】三级规约执行。原独立技能 `java-coding-standards` 已并入本技能，不再单独触发。**
+
+- 生成代码：先把适用的强制条款转成约束列表再写，写完逐项自检（Service/DAO 用接口 + Impl、线程池显式 `ThreadPoolExecutor`、POJO 布尔不加 `is` 前缀等）。
+- 评审代码：按 `references/java-coding-standards/references/review-checklist.md` 扫，每条输出「条款级别 + 章节定位 + 文件行号 + 问题描述 + 修改建议 + 正例代码」；【强制】级不可放行。
+- 快速初筛：`python references/java-coding-standards/scripts/check_java_style.py <路径>`；结论须人工确认，脚本通过不代表符合全部规约，不得把工具告警冒充手册条款。
+- 用户直接说「Java 规范 / 阿里规约 / P3C / 检查 Java 代码质量」→ 按本条执行，不必另找技能。
+- 与本规范 Part A 的关系：注释**要不要写、写多少**以 Part A 为准；注释的**命名与格式**以 P3C 规约为准。
+
 
 ### 6 身份守卫（多会话并行 · 2026-10-16 用户口径）
 

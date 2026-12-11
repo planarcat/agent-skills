@@ -1,6 +1,6 @@
 ---
 name: one-shot-delivery
-description: "一步到位交付（长程编排）：用户说「一步到位 / 一次做完 / 不用问我，做完为止 / 全流程走一遍」时进——需求要点与验收方式已定后，agent 自行走完：创建 TAPD（如无）→ 创建需求分支（如无）→ 开发 → 启动本地服务器 → 视觉验收 → 代码审查与修复循环（靠筛选收敛，上限 10 轮）→ 视觉二次验收（验证修复没破坏实现）→ 推送（生成提交，时机自主、次数不限、**总结前必须推成**）→ 总结，中途不逐段请示。本技能只做编排与门禁，每个环节一律按现有技能执行（TAPD＝tapd-requirement-writing；分支＝create-requirement-branch；开发＝开发中规范 + java-coding-standards + ade-delegation；起服务＝workspace-config devServers；视觉＝视觉路径记忆 + 类人测试；审查＝full-code-review；总结＝总结工作）。主 agent 不做主体开发，ADE 全不可用时派本地开发 subagent。只在硬门禁失败、需拍板或审查不收敛时停。"
+description: "一步到位交付（长程编排）：用户说「一步到位 / 一次做完 / 不用问我，做完为止 / 全流程走一遍」时进——需求要点与验收方式已定后，agent 自行走完：创建 TAPD（如无）→ 创建需求分支（如无）→ 开发 → 启动本地服务器 → 视觉验收 → 代码审查与修复循环（靠筛选收敛，上限 10 轮）→ 视觉二次验收（验证修复没破坏实现）→ 推送（生成提交，时机自主、次数不限、**总结前必须推成**）→ 总结，中途不逐段请示。本技能只做编排与门禁，每个环节一律按现有技能执行（TAPD＝tapd-requirement-writing；分支＝create-requirement-branch；开发＝开发中规范（Java 走其中 Java 分支的阿里 P3C）+ ade-delegation；起服务＝workspace-config devServers；视觉＝视觉路径记忆 + 类人测试；审查＝full-code-review；总结＝总结工作）。主 agent 不做主体开发，ADE 全不可用时派本地开发 subagent。只在硬门禁失败、需拍板或审查不收敛时停。"
 ---
 
 # 一步到位交付（one-shot-delivery）
@@ -38,7 +38,7 @@ description: "一步到位交付（长程编排）：用户说「一步到位 / 
 | S0 | 入口核验 | §0 | 前置不全 → 停 |
 | S1 | 创建 TAPD（如无） | `tapd-requirement-writing` | 建单必需项缺 → 停 |
 | S2 | 创建需求分支（如无） | `create-requirement-branch` | 基线缺前置依赖 → 停 |
-| S3 | 开发 | `开发中规范` + `java-coding-standards` + `ade-delegation` | 编译 / 自测不过 → 修完再进 |
+| S3 | 开发 | `开发中规范`（Java 走其中 Java 分支）+ `ade-delegation` | 编译 / 自测不过 → 修完再进 |
 | S4 | 启动本地服务器 | `工作区配置`（`devServers` / `devPorts`） | 起不来 → 停（附错误原文） |
 | S5 | 视觉验收① | `视觉路径记忆` + `类人测试` | 不过 → 修 → 同场景复验（回 S5） |
 | S6 | 代码审查与修复循环 | `full-code-review`（强制 L3）+ §3 | 见 §3.2 |
@@ -69,7 +69,7 @@ description: "一步到位交付（长程编排）：用户说「一步到位 / 
 ### S3 开发
 
 1. 首次改源码前 **Read `开发中规范` 全文**，按 Part A / B / D 执行（强制响应要求，不因本技能存在而豁免）。
-2. Java 侧按 `java-coding-standards` 写，不另立规范。
+2. Java 侧按 `开发中规范` 的 Java 语言分支（内置阿里 P3C 黄山版）写，不另立规范。
 3. 派活按 `ade-delegation`：读 `ade.tools` 顺序、模型与思考强度从配置读、不可用按 `onUnavailable` / `onExhausted`。
 4. **开发阶段不逐文件汇报请示**，整体完成后一次性给改动摘要，直接进 S4。
 5. **ADE 全部不可用时 → 派本地开发 subagent 写**，不是主 agent 亲手写。见下方「本地开发 subagent」。
@@ -81,7 +81,7 @@ description: "一步到位交付（长程编排）：用户说「一步到位 / 
 | 项 | 规定 |
 | --- | --- |
 | 谁 | `general-purpose` subagent（有读写能力）。一个需求一个；跨前后端多仓才按仓拆分并行 |
-| 派什么 | 自包含 prompt：需求要点、改动范围（文件 / 模块）、验收标准、禁止项（不改无关代码、不加兜底、不擅自扩范围）、要读的规范绝对路径（`开发中规范` / `java-coding-standards`）、命中业务 skill 时的 `SKILL.md` 路径 |
+| 派什么 | 自包含 prompt：需求要点、改动范围（文件 / 模块）、验收标准、禁止项（不改无关代码、不加兜底、不擅自扩范围）、要读的规范绝对路径（`开发中规范`，含 Java 分支）、命中业务 skill 时的 `SKILL.md` 路径 |
 | 角色声明 | prompt 写死「**你就是本次执行方，不需要再向下委派**」，防它读到 `ade-delegation` §1 后停手要权限 |
 | 主 agent | 写派活单、验收交付、跑测试核对、Part F 低风险直修、编排后续阶段；**不重写主体实现** |
 | 不做什么 | 同一份工作不许主 agent 先做一遍再派；subagent 做完不补派 ADE 复查 |
