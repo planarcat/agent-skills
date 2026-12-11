@@ -1,6 +1,6 @@
 ---
 name: development-guardrails
-description: "Mandatory guardrails before editing source code. ALWAYS Read this SKILL.md before the first Write/Edit on application source (listing ≠ compliance). Parts: A, every code change — necessary, restrained comments. B, debugging (bug unresolved, fix incomplete, no evidence, user says still broken) — evidence first, no blind changes. D, after merge, before closing a ticket, on re-verification, end of day — one reproducible on-site conclusion; green tests ≠ verification. E, every reply, code or not — long output (30+ lines, big tables, several code blocks) or copy-destined text (TAPD / Feishu / IM, commits, prompts, commands) MUST go into a document and auto-open; chat keeps only the conclusion and the path. F, after a review — fix non-behavioral items (tests, comments, docs, dead code, lint) directly, no asking. Also identity guard (核对本会话需求 id): 只 add 自己的路径不用 git add -A, 跨需求汇总只在对话或走 report-writer 不自造文档类型, 别的单只读不写不替背书状态. Use for 我该做什么, 越界, 只写自己, 可见不等于职责, 共写不等于共管, 讨好式回答. Use for 修改代码, 写代码, 实现, 修复, bug, 报错, 调试, 埋点, 重构, refactor, fix, patch, implement, 开发中规范, @开发中规范, 验收, 复验, 现场结论, 置已解决, 上线后核对, 汇报, 输出, 长输出, 可复制文案, 自动打开, 写成文档. Java 语言分支（2026-12-11 并入阿里 P3C 黄山版规范）：写 / 改 / 评审 Java 代码、用户说 Java 规范 / 阿里规约 / P3C 时，必须先 Read references/java-coding-standards/Java编码规范.md 并按其三级规约执行. Use for Java 规范, 阿里规约, P3C, 写 Java, Java 代码评审, Java 代码质量."
+description: "Mandatory guardrails before editing source code. ALWAYS Read this SKILL.md before the first Write/Edit on application source (listing ≠ compliance). Parts: A, every code change — necessary, restrained comments. B, debugging (bug unresolved, fix incomplete, no evidence, user says still broken) — evidence first, no blind changes. D, after merge, before closing a ticket, on re-verification, end of day — one reproducible on-site conclusion; green tests ≠ verification. E, every reply, code or not — long output (30+ lines, big tables, several code blocks) or copy-destined text (TAPD / Feishu / IM, commits, prompts, commands) MUST go into a document and auto-open; chat keeps only the conclusion and the path. F, after a review — fix non-behavioral items (tests, comments, docs, dead code, lint) directly, no asking. Also identity guard (核对本会话需求 id). Use for 修改代码, 写代码, 实现, 修复, bug, 报错, 调试, 埋点, 重构, refactor, fix, patch, implement, 开发中规范, @开发中规范, 验收, 复验, 现场结论, 置已解决, 上线后核对, 汇报, 输出, 长输出, 可复制文案, 自动打开, 写成文档. Java 语言分支（2026-12-11 并入阿里 P3C 黄山版规范）：写 / 改 / 评审 Java 代码、用户说 Java 规范 / 阿里规约 / P3C 时，必须先 Read references/java-coding-standards/Java编码规范.md 并按其三级规约执行. Use for Java 规范, 阿里规约, P3C, 写 Java, Java 代码评审, Java 代码质量."
 ---
 
 # 开发中规范
@@ -153,27 +153,6 @@ Skill 出现在 `available_skills` **不等于**已遵守。必须按下列顺�
 | 写 `Docs/`（含 `需求拆解/`） | 目标目录 / 文件名含自己的 id |
 | 写知识库（`~/kb/<slug>/`） | 只写与本会话需求对应的 wiki 页（走 `知识沉淀` 体系） |
 | 写工作总结素材目录（`paths.agentWorkSummary`） | 只写 `【自己id_标题】.md` 里自己的会话块（见**公司库** `日报采集共写`） |
-
-**开工第一件事：锚定身份再动手**（2026-12-11 用户质问「你不清楚你该做什么吗」）——**仅在业务开发会话、即将写共享面 / commit 时适用**：按上面三源确定「本会话是哪个单 / 哪条分支 / 哪些路径可写」，把边界定死；写文件、commit 前先问一句「这是不是我的」。说不清自己该做什么就停手，不边做边找、不替别人收拾。**非适用场景**：技能维护、文档写作、日报周报、代码审查、纯问答等没有需求 id 的会话——这类会话读本 skill 多半是为 Part E 长输出铁律，Part E 照常生效，但**不要去找需求 id、更不要为此停手问用户**。
-
-**三个高频越界（2026-12-11 实证 · 「读只读、写只写自己」的典型翻车）**：
-
-| 越界 | 错误做法 | 正确做法 |
-| :-- | :-- | :-- |
-| **`git add -A` 连带他人改动** | 在共享 worktree 用 `git add -A` / `git add .` 一把梭，把别的会话未提交的文件一起 commit + push，还用本会话 message 替它们背书 | **只 add 自己的路径**（`git add <自己的文件或目录>...`），禁 `-A` / `git add .` / `git add -u` 全量；commit 前 `git status` + `git diff --cached` 逐个核暂存区，不属于本会话的一律 unstage 留给别人 |
-| **跨需求汇总自造文档类型** | 把读到的多个需求塞进 `工作汇报/` 根目录新造的 `工作小结_日期.md` | 跨需求汇总**只在对话里说**；确要成稿走 `report-writer` 落日报目录（配置里的日报落点），不自造文档类型、不在根目录放新文件 |
-| **替别的单背书状态 / 待办** | 汇总里把 0972 / 3639 / 3640 等写成「已推 / 待部署 / 待拍板」当成自己的交付结论 | 别的单**只读不写、不替下判断**；确要提及只写「读到其素材，非本会话结论」，状态由各自会话回写 |
-
-**越界的四个认知根因（2026-12-11 会话复盘 · 上表行为之上的「念头拦截」）**：三个越界不是手滑，是念头先松了。以下任一念头冒出来 → 先判归属再动，别顺着做。**这几条是认知自检，与上面「锚定需求 id」不同：不依赖是否有需求 id，凡是要动共享文件、或要向用户汇报「今天做了什么」的会话都适用**（写日报、出报告、代码审查同样算）。
-
-| 松掉的判断 | 念头长什么样 | 当场怎么拦 |
-| :-- | :-- | :-- |
-| **可见 ≠ 职责** | 「工作区里六个需求的素材都看得到，今天就是这六件事」 | 看得到的全是参考，只有本会话锚定那一单是自己的活 |
-| **现成文件 ≠ 可接管** | 「这文件现成的、还留着空位，我补上」 | 动之前先判归属：不是本会话的文件，不追加、不改、不删（跨需求汇总文件尤其） |
-| **共写 ≠ 共管** | 「日报素材是多 agent 共写，所以我也能写跨需求汇总」 | 共写只限同一张需求卡里自己的会话块，不给自己升级权限 |
-| **饱满 ≠ 边界** | 「用户问今天做了什么，答全一点更显有用」 | 讨好式回答＝拿别人的活填自己的答案；只答本会话做完的，跨需求的标「读到其素材，非本会话结论」 |
-
-**一句话判据**：错不在某一句写错，而在「默认自己拥有看得见的一切」。工作区共用、产物分属——这两件事永远分开看。
 
 **读不受限**：任何需求的东西都可以读（相关需求的拆解、别人的分支状态、他人的日报），读了当参考；**写只写自己的**。发现自己在做的事与身份锚对不上 → 停手问用户，别自行"纠正"成别人的需求。
 
