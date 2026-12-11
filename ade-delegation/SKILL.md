@@ -11,7 +11,7 @@ description: >-
   first, fall back to pi; config lists [pi] → pi directly. Every tool's model and thinking level is read
   from config, never hardcoded. On unavailability, follow workspace config `ade.onUnavailable`
   (next / self / ask) and `ade.onExhausted` (self / ask) — do not hardcode "caller always takes over".
-  Config schema: see references/工作区配置手册.md.
+  停用某个工具（关闭派遣 codex / pi）→ 对应 tools 项设 `enabled: false`，技能跳过它不探活不试派；全部停用等同空 tools。Config schema: see references/工作区配置手册.md.
 ---
 
 # 调用方（产品经理）↔ ADE 执行工具（开发者）协作规范
@@ -58,7 +58,7 @@ description: >-
 
 ### 2.1 按配置顺序选工具
 
-读 `ade.tools` 数组，**顺序即优先级**；同时读两个行为开关（缺项按默认值，不另外问）：
+读 `ade.tools` 数组，**顺序即优先级**；**先过滤停用项**：`enabled: false` 的工具整项跳过——不探活、不试派、不算候选，等同没配。剩下的才进入下面的判断。同时读两个行为开关（缺项按默认值，不另外问）：
 
 | 开关 | 取值 | 语义 |
 | --- | --- | --- |
@@ -70,9 +70,11 @@ description: >-
 | `[codex, pi]` | 先试 codex；codex 不可用 → 换 pi；都不可用 → 按 `onExhausted`（默认调用方自己做） |
 | `[pi]` | 直接派 pi；pi 不可用 → 按 `onExhausted` |
 | `[pi, codex]` | 先试 pi；pi 不可用 → 换 codex |
+| `[codex(enabled:false), pi]` | codex 停用 → 直接派 pi，不探活 codex；与「只配 pi」等价 |
+| 全部工具 `enabled:false` | 等同空 tools：按工作区配置铁律带建议问用户一次；**不硬派被停用的工具** |
 | 空 / 缺 `ade` 键 | 按工作区配置铁律带建议问用户一次，写回再用；**不设默认工具、不在技能里写死** |
 
-选工具时对每个候选项做两步判断：
+停用项已在上一步剔除；对剩下的每个候选项做两步判断：
 
 1. **当前会话能否调到它的 MCP 工具**（工具在不在本会话工具清单里；调不到视为不可用）。
 2. **可用性缓存**（`§2.2`）：`unavailable` 且未到期 → 视为不可用，按 `onUnavailable` 处理（不是无条件换下一个）。
