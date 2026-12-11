@@ -46,6 +46,7 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 | `devServers` | **开发服务器地址，有序数组**：`list[]` 每项 `name` / `scope`（`local` \| `shared`）/ `url` / `desc`（可带 `lanUrls`）；`probeBy`（`port` \| `path`）+ `pathPattern`。**第 1 项写本机、后面写共享开发服务器**——起服务前按序查：本机在跑 → 共享服务器已起该需求 → 都没有才自己起 | 类人测试、自测验收、任何需要起服务来测的技能 |
 | `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人测试、测试用例编写、需求拆解（接口查证） |
 | `testEnv` | **端前缀** → 测试环境访问地址（`web`；`null`＝未提供）+ `desc` | 类人测试、自测验收、需求拆解与审查（需要提测试地址时） |
+| `ade` | **可委派的编码工具（ADE）**：`tools[]` 有序数组，每项 `id`（`codex` / `pi` / 其它）、`label`、`mcp`（MCP 服务名）、`enabled`、`model`、`reasoningEffort`、`options`（工具专有参数）。**顺序即降级优先级**：先第一个，不可用换下一个；具体动作由 `onUnavailable`（`next` / `self` / `ask`，默认 `next`）与 `onExhausted`（`self` / `ask`，默认 `self`）决定——可配成停下询问，也可配成调用方直接接手。`model` / `reasoningEffort` 必填，技能不写死、不继承服务端默认。缺键按缺项铁律带建议问一次。细则见 `ade-delegation/references/工作区配置手册.md` | ade-delegation（开发委派） |
 | `deployment` | **预部署事项**：`beforeRelease`（上线前要做的事）/ `afterRelease`（上线后要做的事）/ `permissions`（要配置的权限 / 白名单）/ `notify`（要通知谁、何时发）——每项写清 `what`（做什么）+ `how`（怎么做 / **权限与系统配置类写清后台进入路径、按钮/页签与字段** / 脚本路径）+ `owner`（真实姓名或 agent）+ `verify`（怎么算完成）。**缺键 → 按缺项铁律问用户，不编、不搜、不默认兜底** | 发布预检（第三步） |
 
 **不进 json、只在 md 的**（放 json 没有收益，且常变）：`人员与角色`（本人 / 主管 / 对接人）、`规范源`（规范文件位置）、`脚本`（脚本清单与调用方式）、各类**口径与纪律**。

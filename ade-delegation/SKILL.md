@@ -1,0 +1,196 @@
+---
+name: ade-delegation
+description: >-
+  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent
+  (Codex / pi / others) implements. Trigger: write/modify/refactor/fix/review code, implement features,
+  debug, resolve merge conflicts (解决合并冲突 / 变基冲突), code review (代码审查), or coding-agent
+  availability notice. ROUTE FIRST per §1, before any probe or cache check: very simple tasks are never
+  delegated — trivial frontend UI tweaks (text/copy, styles, show/hide), mechanical code commenting,
+  other one-spot few-line mechanical edits; caller does them DIRECTLY. The rest goes to the first
+  available ADE tool per workspace config `ade.tools` order — e.g. config lists [codex, pi] → try codex
+  first, fall back to pi; config lists [pi] → pi directly. Every tool's model and thinking level is read
+  from config, never hardcoded. On unavailability, follow workspace config `ade.onUnavailable`
+  (next / self / ask) and `ade.onExhausted` (self / ask) — do not hardcode "caller always takes over".
+  Config schema: see references/工作区配置手册.md.
+---
+
+# 调用方（产品经理）↔ ADE 执行工具（开发者）协作规范
+
+任何工具/客户端均可作为调用方按本规范使用**配置的 ADE 工具**；本规范不绑定特定编码代理。
+
+**工具从工作区配置 `ade.tools` 读，不在本技能里写死。** 配置写法见 `references/工作区配置手册.md`；缺 `ade` 键按工作区配置铁律带建议问一次、写回再用。
+
+## 0. 谁该遵守哪几条（先读这条，避免角色误读）
+
+| 角色 | 遵守 | 不适用 |
+| --- | --- | --- |
+| **调用方**（Claude / Cursor / pi / WorkBuddy 等客户端里的主 agent） | **全部条款** | — |
+| **被委派的执行方**（Codex / pi / 其它 ADE 工具） | 只遵守「派活 prompt 里写的规格与禁止项」+ 被透传的 Skill 正文 | **§1 路由分工、§2 工具选择与缓存、§3 调用规范、§4 透传委派** —— 这几节是给调用方定的 |
+
+> **写给被委派方的话**：若你在会话里读到本文件，并且手头任务是「实现/修复/审查某段代码」，**你就是被委派方，直接干活即可**。不要因为 §1 说「开发必须交给 ADE 工具」就去寻找或要求接入某个委派工具——你的会话里没有它（也不该有），本文件该条款约束的是调用方。
+>
+> 实测事故：2026-11-27 开发 TAPD 1003552 时，Codex 读到旧版 §1 后回报「本会话没有提供 `codex-agent` MCP 工具，无法发起开发委派」并停手，白白浪费一轮往返。
+
+在本工作流中，**当前调用方担任产品经理与验收者**（与用户对齐需求、拆解任务、审核交付），**工作区配置的首个可用 ADE 工具担任实际开发者**；工具不可用时按工作区配置 `ade.onUnavailable` / `ade.onExhausted` 决定是降级、调用方接手还是停下询问（§2），**不在技能里写死「一律自己接手」**。
+
+## 1. 路由分工：何时委派，何时直接处理
+
+> **这是每个开发/审查任务的第一步，先于任何工具探活、缓存检查或工具调用。** 先判定路由，再决定要不要碰 ADE 工具：判为「调用方直接处理」的任务，调用方自己做完收口，**不读 `ade` 配置、不查缓存、不派工具、不补派复查**。
+
+- **非常简单的任务一律不委派（2026-12-08 用户口径）——调用方直接做完**。判定看任务整体，以下三条**同时满足**才算「非常简单」：**① 范围极小**（单文件、一两处、合计几行）；**② 机械**（改法一眼确定——纯样式 / 文案 / 显隐 / 注释这类，或照用户给出的明确改法改，不需要设计，也不需要排查）；**③ 无业务副作用**（不改业务规则、状态流转、接口入参出参与数据落库）。典型例子：
+  - 修改按钮/文字样式、文案调整、颜色/间距等局部 CSS/class 微调
+  - 控制单个元素的显示/隐藏（如简单 `v-if` / `v-show` / 条件渲染）
+  - 其余单文件、逻辑极其简单、无业务副作用的前端 UI 微调
+  - **后端机械注释/屏蔽**：临时注释或屏蔽一段已有代码（如为临时禁用某个校验、加 `TODO` 标记防止误上生产），不改逻辑、不新增实现、不涉及接口/状态流转；单文件、一处或少数几处注释行。此类是纯注释动作，不是「后端代码开发」，调用方直接做。
+  - 其他同类机械小改（前端后端不限）：改一处文案 / 日志 / 常量 / 默认值 / 命名，或照用户给出的改法改一两行
+  - 命中本类时直接改完收口；**不要为此查缓存、不要派工具、不要事后补派复查**（§4.3 同样适用）。**看任务、不看 diff 行数**：要排查根因的 Bug、要读完整条链路才能定改法的，哪怕最后只改一行，也不算非常简单。
+- **其余一律委派给 `ade.tools` 里按顺序选中的工具**（不可用时按 §2 的配置开关处理：降级 / 接手 / 询问）：
+  - 功能开发、业务逻辑改动、状态流转、接口联调、复杂前端交互
+  - Bug 排查与修复、代码重构、多文件改动、测试用例编写
+  - **Git 改动类操作**：解决合并冲突 / 变基冲突、分支合并与冲突善后等**会改动代码或仓库内容**的操作（`git status` / `log` / `diff` / `grep` 等只读排查除外，§5 前置核对照常由调用方自行执行）
+  - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给按配置选中的 ADE 工具（Codex 用 `codex` / `codex-review`，pi 用只读 `pi` 或 `no_tools=true`；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过配置的 ADE 工具**（工具不可用按 §2 配置开关处理：`self` 时调用方自己审、`ask` 时先问，见 §2）；审查后发现需要直接修复的问题，同样按本分工交由工具修改（非常简单的直接处理项除外）。
+  - 所有后端代码与脚本开发（命中上面「非常简单」判定的除外——如后端机械注释/屏蔽，纯注释动作不算开发）
+  - 真拿不准是否算「非常简单」时，默认委派；但**明显命中上面「非常简单」清单的（如纯文案改名、单处样式、显隐切换、临时注释/屏蔽一段代码加 TODO），属于已判定、不算拿不准，禁止以「不确定」为由外派**。
+
+## 2. 工具选择、可用性与降级（仅在路由到委派后适用）
+
+> **本节只服务于已判定要委派的任务。** 命中 §1「调用方直接处理」的任务根本不读 `ade`，因此不查缓存、不写缓存、不因缓存状态改变做法（§1 已先行判定）。
+
+### 2.1 按配置顺序选工具
+
+读 `ade.tools` 数组，**顺序即优先级**；同时读两个行为开关（缺项按默认值，不另外问）：
+
+| 开关 | 取值 | 语义 |
+| --- | --- | --- |
+| `ade.onUnavailable` | `next`（默认） / `self` / `ask` | 某个工具不可用时：换下一个 / 调用方接手 / 停下询问 |
+| `ade.onExhausted` | `self`（默认） / `ask` | 所有工具都不可用时：调用方接手 / 停下询问 |
+
+| 配置 | 做法（`onUnavailable=next` / `onExhausted=self`） |
+| --- | --- |
+| `[codex, pi]` | 先试 codex；codex 不可用 → 换 pi；都不可用 → 按 `onExhausted`（默认调用方自己做） |
+| `[pi]` | 直接派 pi；pi 不可用 → 按 `onExhausted` |
+| `[pi, codex]` | 先试 pi；pi 不可用 → 换 codex |
+| 空 / 缺 `ade` 键 | 按工作区配置铁律带建议问用户一次，写回再用；**不设默认工具、不在技能里写死** |
+
+选工具时对每个候选项做两步判断：
+
+1. **当前会话能否调到它的 MCP 工具**（工具在不在本会话工具清单里；调不到视为不可用）。
+2. **可用性缓存**（`§2.2`）：`unavailable` 且未到期 → 视为不可用，按 `onUnavailable` 处理（不是无条件换下一个）。
+
+**用户当次明确点名**（「用 pi 做」「必须 Codex」）→ 直接用它，跳过顺序、缓存与 `onUnavailable`，失败按 `onExhausted` 处理。
+
+### 2.2 可用性缓存（按工具 id 分块，跨会话）
+
+**查完缓存自己定，不向用户申请**（2026-12-08 用户口径，仅在 `ade.onUnavailable` / `onExhausted` 均为 `self` / `next` 时成立）：读一次缓存就按 §2.1 走完——不停下、不抛选择题、不等授权，告知只需一句话。**配置为 `ask` 时本条不适用，必须停下询问。**
+
+缓存文件：`<工作区根>/.ade-availability-cache.json`（建议进 `.gitignore`），**按工具 id 分块**：
+
+```json
+{
+  "codex": {
+    "status": "unavailable",
+    "retryAfterEpoch": "<用 date 命令换算，不要手填>",
+    "retryAfter": "Dec 2nd, 2026 9:14 AM",
+    "failedAt": "2026-12-10T18:00:00+08:00",
+    "reason": "<错误原文>"
+  },
+  "pi": { "status": "available" }
+}
+```
+
+判定只看 `status` 与 `retryAfterEpoch`。旧 `.codex-availability-cache.json` 的内容迁到本文件的 `codex` 块，旧文件可删。
+
+**额度上限类错误会直接给出可重试时间**，优先原样记为 `retryAfter` 并换算 `retryAfterEpoch`；错误没给时间时用「失败时间 + 5 小时」兜底：
+
+```bash
+RAW="Dec 2nd, 2026 9:14 AM."  # 取 try again at 后面的时间（尾部句点可留着）
+CLEAN=$(printf '%s' "$RAW" | sed -E 's/([0-9])(st|nd|rd|th)/\1/; s/[.,]$//; s/([0-9]{2})([[:space:]]*[AP]M)$/\1:00\2/')
+RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
+```
+
+> 显式补 `:00` 是必需的：不传秒时 `date -j -f` 会沿用当前时间的秒数，导致缓存时间偏差几十秒。
+
+- **禁止前置探活**：不要跑 `which codex` / `codex --version` / `pi --version` 或调 `models` 类工具当探活；缓存无记录即视为可用，直接用本任务试派。
+- **用户明确刷新**（「Codex 恢复了」「pi 能用了」）→ 清对应工具的缓存块（或置 `available`），不受缓存时间限制。
+
+### 2.3 不可用时的降级动作
+
+调用选中工具遇到**非业务代码层面的可用性故障**——订阅到期、鉴权失效、配额耗尽、网络/代理故障、MCP 服务未连接或崩溃——立即：
+
+1. 解析错误里的可重试时间，按 §2.2 写进该工具缓存块（没给时间用 `date +%s` + 18000 秒兜底；`retryAfter` 记 `unknown, 5h fallback`）。
+2. **一句话告知**，随即读 `ade.onUnavailable`：
+   - `next`（默认）→ 按 `ade.tools` 顺序换下一个；无下一个 → 走 `onExhausted`。
+   - `self` → 调用方立即接手做完，后续候选不试。
+   - `ask` → **停下询问用户**，列清工具名 / 失败原因原文 / 可重试时间，给「调用方接手 / 等恢复重试 / 换另一个工具」三个选项；未回复不开工、不自行接手、不跳下一个。
+3. **`onExhausted`**：`self`（默认）→ 调用方自己接手，一句话告知；`ask` → 停下询问用户，列出所有工具失败原因，未回复不开工。
+4. **只有配置为 `self` 时才禁止抛选择题**；配置为 `ask` 时必须问，不许替用户决定。
+
+**缓存到期复测**：`unavailable` 且已到期 → 下次委派任务时**用本任务试派一次**（不额外发探活任务）；成功则置 `available` 并继续委派，失败则刷新缓存（新时间优先，无则 +5h），本轮不再重试。
+
+**复测每轮最多一次，禁止失败后连续重试**。审查类若最终全部不可用、由调用方自查，结论里注明「ADE 工具不可用，本次为调用方自查」。
+
+**注意区分"客户端 3 分钟超时"**：报错 `timed out after 3m0s: context deadline exceeded` **不是工具故障**，不得标记 `unavailable`；改用异步工具组或对 pi 延长 `timeout_ms`。
+
+## 3. 调用规范（按 `ade.tools[].id` 分派）
+
+### 3.1 通用：模型与思考强度必从配置读（2026-12-10 用户口径）
+
+**不再继承服务端默认值**——每个工具的 `model` 与 `reasoningEffort` 一律从 `ade.tools[]` 对应项读，写进派活参数：
+
+| 工具 | 模型参数 | 思考强度参数 |
+| --- | --- | --- |
+| Codex | `model` | `reasoningEffort` → `model_reasoning_effort` |
+| pi | `model` | `reasoningEffort` → `thinking` |
+
+配置缺 `model` → 按缺项铁律问用户，不猜、不继承服务端默认。其它工具按同样的映射思路：配置统一用 `model` / `reasoningEffort`，调用时翻成该工具的参数名。
+
+### 3.2 Codex（工具 `codex-start` / `codex-reply-start` / `codex-status` / `codex-result` 等）
+
+1. **默认走异步工具组**（避免撞客户端 3 分钟超时）：
+   - 新任务：`codex-start`（`cwd`、`sandbox: "workspace-write"`、`prompt`、`model`、`model_reasoning_effort`）→ 返回 `jobId` / `threadId`。
+   - 追问 / 补充 / 验收打回：复用同一 `threadId` 调 `codex-reply-start`。
+   - 代码审查：`codex-review-start`，或只读 `codex-start` + `sandbox: "read-only"`。
+   - 轮询取结果：`codex-status`（`jobId` + 上次的 `cursor`，`wait_ms` 最大 60000）到终态，再 `codex-result`（`jobId`）。
+   - 仅确定 1 分钟内完成的极短任务可用阻塞式 `codex` / `codex-reply` / `codex-review`。
+2. **参数坑（实测 2026-11-27）**：`sandbox` 必填且在 `args` 里；`codex-status` 的 `wait_ms` ≤ 60000；`allow_subagents` 只在新建会话时定、中途不可改。
+3. **子代理开关 `allow_subagents`**：默认关，唯一生效方式是新建会话时显式传 `true`（不要改 `~/.codex/config.toml`，会被隔离配置覆盖）。**开启**：L2/L3 多维审查、大范围或高风险改动、需要独立视角互相校验；**不开**：单点小任务、只读快查、维度单一审查。能力边界：子代理共享 sandbox，**拿不到 MCP / 外部工具**，影响面检索仍靠 `git diff` + grep。
+4. **派活 Prompt（产品经理口吻）**：写清需求背景与目标、目标仓库/文件范围、明确验收标准、禁止项与约束（不改无关代码、不擅自加兜底等）。
+
+### 3.3 pi（工具 `pi` / `pi_reply` / `pi_send` / `pi_running` / `pi_sessions`）
+
+1. **新任务**：`pi(prompt, cwd, model, thinking)` → 阻塞返回最终答案 + `[session: id]`，追问用 `pi_reply(session, prompt)`。
+2. **`prompt` 必须自包含**——pi 看不到本对话，文件路径、目标、约束、产出格式全写进去。
+3. **只读审查**：传 `tools` 白名单（如 `read,grep,ls`）或 `no_tools=true`，避免它改文件；`cwd` 用绝对路径。
+4. **传输**：默认 `rpc`（运行中可用 `pi_send` 插话 / 排队 / 中止，用 `pi_running` 查正在跑的 turn）；`print` 跑起来够不着。长任务用 `rpc` + 必要时调大 `timeout_ms`。
+5. **无权限系统**：默认工具集能改文件、跑 shell（以用户身份在 `cwd` 内），只读任务务必按第 3 条限制。
+6. **模型/思考强度**：从配置读；pi 的 `thinking` 取值 `off/minimal/low/medium/high/xhigh/max`，`model` 用 `pi_models` 列出的 id（但**不要拿 `pi_models` 当探活**，只在需要确认模型 id 时读）。
+
+### 3.4 交付与验收
+
+工具完成后，调用方先核对改动摘要、diff 或验证结果；不达标用同一会话/线程打回（Codex `codex-reply` / pi `pi_reply`），确认满足需求后再简洁汇报给用户。
+
+## 4. Skill 透传委派（命中其他已有或新增 Skill 时）
+
+当用户请求命中了其他具体执行类 Skill（`full-code-review`、`development-guardrails`、`test-case-authoring`、`resolve-merge-conflict` 或未来任何编码/审查类 Skill）时：
+
+> **先按 §1 路由**：若任务本身属于 §1「非常简单、调用方直接处理」，直接自己做掉收口——不透传、不派工具、不查缓存。下面各条只针对路由到委派的任务；其中**工具不可用按 §2 配置开关处理**：`self` 时调用方读 Skill 正文照做、不透传不派；`ask` 时先停下问用户，未回复不开工。
+
+1. **委派成功时调用方不自己动手**：只负责识别命中的 Skill、确认范围与验收标准，**不要自己按 Skill 正文去执行写代码或审查**（§1 直接处理项除外；工具全不可用时按 §2 自己做）。
+2. **Skill 透传**：
+   - **Skill 在工作区内**（如 `<workspace>/.agents/skills/<name>/SKILL.md`）：在派活 `prompt` 里给该 `SKILL.md`（及涉及的 `references/`）的**绝对路径**，要求工具**先完整读取并严格按其中的步骤、红线与交付标准执行**。
+   - **Skill 在工作区外**（工具的沙盒可能读不到）：调用方读后把关键流程、约束、验收标准提炼进 `prompt`。
+3. **禁止重复执行（事前直派、事后不补派）**：正常任务一开始就直接派给工具，不要自己先做一遍（也不要派了工具再开内部子代理重复做同一份）。**自己已经处理完的直接收口**，不要为凑流程补派复查（用户明确要求复审 / 返工除外）；工具全不可用、按 `self` 由调用方接手做完的同样如此，缓存到期后也不补派。
+4. **按 Skill 标准验收**：交付后对照该 Skill 的交付物与验收项核对；不达标复用同一会话/线程打回。
+5. **透传时显式声明角色**（防 §0 死锁）：`prompt` 里写一句「**你就是本次被委派的执行方，本会话不需要再向下委派**」。光给 Skill 路径不够——执行方读到 §1 仍可能停手要权限。
+
+## 5. 派活前的三项前置核对（避免派出去才发现干不了）
+
+派一个涉及具体代码/分支的任务前，**调用方先自查这三条**，成本各 30 秒，能省一整轮往返：
+
+| # | 核对什么 | 怎么查 | 不核对的后果（实测） |
+| --- | --- | --- | --- |
+| 1 | **目标分支是否包含前置依赖** | 需求有前置单时，在目标分支上 `grep` 依赖引入的字段/方法/接口是否已存在 | 2026-11-27 开发 TAPD 1003552（基于生产线拉的干净分支）时，基线缺前序单 #1003543 加的 `cancelReason`/`cancelTime`/`cancelUser` 三个字段，工具改到一半发现按规格改必然编译不过，白跑一轮 |
+| 2 | **分支 / worktree 是否真的建好、工作区是否干净** | `git -C <worktree> status --porcelain` | 派出去才发现 worktree 不存在或带脏改动 |
+| 3 | **引用的行号是否还有效** | 基线变过就重新 `grep -n` 定位，别把旧行号写进 prompt | 基线重建后方法行号从 7582 漂到 7617，旧行号会让工具先去纠错而不是干活 |
+
+> 依赖缺失时**不要**让工具「先凑合改一版」：要么把前序改动并入基线（`reset --hard` / `merge`），要么等前序合入生产线再开工。

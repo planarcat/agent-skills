@@ -82,6 +82,9 @@ tar -czf skills.tar.gz -C ~/export . # 离线 / 打包给别人
 | 🌿 **分支收尾** | `branch-merge-status` / `cleanup-requirement-branch` | 先**只读**盘点分支合入四类状态（已进生产 / 只进测试线 / 未合入 / **空壳分支**），再**只清「已进生产且非空壳」**的分支：本地开发分支 + 本地 To-test + 远程两者 + pm2 服务 + worktree 目录；清理脚本默认 dry-run，先列清单等你确认 |
 | 🧩 **需求拆解** | `requirement-breakdown` | 开发前的需求理解 + **开工定级**：功能点 + 边界/歧义/待确认/验收标准，并按硬规则算出**档位 + 门禁清单 + 缺口清单**（六维评分 + 一票升级清单）；不改代码；细则见技能内 `references/定级规则.md` |
 | 🔀 **冲突** | `resolve-merge-conflict` | 本地与远程冲突时：fetch 对照 + 手改修改分支；禁止合入对方/测试分支，禁止整树覆盖 |
+| 🤖 **开发委派** | `ade-delegation`（原 `codex-developer-delegation`） | 调用方当产品经理、配置的 ADE 工具当开发者：**工具从工作区配置 `ade.tools` 读、顺序即优先级**（如 `[codex, pi]` 先 codex 不可用换 pi；只 `[pi]` 直接派 pi），每个工具的模型 / 思考强度也从配置读、不写死；非常简单的机械小改调用方直接做；全部工具不可用调用方自己接手。配置写法见技能内 `references/工作区配置手册.md` |
+| 🎯 **一步到位** | `one-shot-delivery` | **一次授权跑完整条链**：需求要点与验收方式已定后，用户说「一步到位」→ 创建 TAPD（如无，tapd-requirement-writing）→ 创建需求分支（如无，create-requirement-branch）→ 开发（开发中规范 + java-coding-standards + ade-delegation）→ 启动本地服务器（配置 `devServers`）→ 视觉验收①（视觉路径记忆 + 类人测试）→ 代码审查与修复循环（full-code-review 强制 L3，**主 agent 筛选后修、靠筛选收敛、上限 10 轮**）→ 视觉二次验收（验证修复无破坏）→ 推送（生成提交，**时机自主、次数不限、总结前必须推成**）→ 总结（总结工作）。只做编排与门禁，细则全按现有技能；只在门禁失败 / 待拍板 / 不收敛时停 | 说「一步到位 / 一次做完 / 不用问我做完为止 / 全程走完」 |
+| ☕ **Java规范** | `java-coding-standards` | 阿里巴巴 Java 开发规范（P3C，黄山版）：生成 / 评审 / 重构 / 规范检查按权威条款给依据和可执行检查流程；触发词 Java 规范 / 阿里规约 / P3C。来源市场安装（`_skillhub_meta.json`），已收编源仓 |
 | 🔍 **代码审查** | `full-code-review` | 智能分级审查（L0–L3）+ 改后收尾（影响面清单与回归方法，**用户提出才做**）；**子代理只审不代改，主代理按 `开发中规范` Part F 直接修低风险项**（补测试 / 注释 / 文档 / 不改行为的整理）（**6 维标准内置**：共用 4 维 + 分端 1 维，前端＝影响面与回归 / 后端＝数据一致性与接口契约；先判端再选维度，全栈或重档 6 个）；**改完自主按风险判要不要审，汇报必须写明是否按规范审查过**（第 33 轮）；**报告落点读工作区配置 `paths.codeReview`（目录模板 + `layout.specFile` 文件名规则，技能不写死），内置 HTML 模板支持勾选 / 评论 / 导出处理单 / 版本切换，一个落点一个文件** |
 | 🖥️ **UI&UX审查** | `UI&UX审查`（目录 `ui-review-pipeline`） | UI&UX 界面审查，**两段式**：审查段产出**审查报告与优化清单**（有哪些问题 / file:line 定位 / 怎样改进）后**必停**；用户审查通过才进修复段（按批准范围修复 → 前后像素证据 → 逐页终验，改进后结果如何；4 个社区 skill 收编内置）；**清单与修复之间必然断连，未经批准不修**；**清单落 HTML 模板（版本切换 + 勾选评论 + 导出处理单），一份需求一份、默认最新** |
 | 🧰 **HTML工具集** | `agent-html-skills` | 单文件 HTML 产物工具集（19 子技能，f-labs-io 收编，MIT）：原型 / 多方案对比 / 交互 playground / 脑图 / 架构图·ER 图·SVG / 数据浏览器 / 研究报告 / 幻灯片 / 时间线 / 测试清单 / 双向反馈（页面操作回传 agent，需 Node） |
@@ -147,6 +150,9 @@ agent-skills/
 ├── human-like-testing/           # 类人测试：像人一样自测验收（环境卡 + 证据链）
 ├── visual-route-memory/         # 视觉路径记忆：只记手法（进入状态 + 最短入口 + 取证设置），经验落工作区视觉路径卡，含 references/ 模板
 ├── impact-surface-audit/         # 最终影响面审计（强触发词）
+├── ade-delegation/               # 开发委派：从工作区配置 ade.tools 按顺序选 ADE 工具（Codex/pi），模型与思考强度也读配置；含 references/工作区配置手册.md
+├── one-shot-delivery/            # 一步到位交付：开发→起服务→视觉验收→审查筛选修复循环（上限10轮）→复验→推送→总结的编排与门禁
+├── java-coding-standards/        # 阿里巴巴 Java 开发规范（P3C 黄山版）：生成/评审/重构/规范检查
 ├── full-code-review/             # 代码审查：智能分级 L0–L3 + 影响面与回归（5 维标准内置）
 ├── ui-review-pipeline/           # UI&UX审查（目录技术名）：两段式流水线（4 个社区 skill 收编内置）
 ├── edithere/                     # 截图标注：EditHere 圈选反馈 → 改码 → 只刷受影响截图（Inginnng/EditHere 收编，含本机路径记录）

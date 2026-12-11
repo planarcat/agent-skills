@@ -38,7 +38,7 @@ agent 只改下面 4 处：
 报告路径 + 审查状态 + 直修条数与复验」，不放问题清单。
 报告落点从工作区配置 json paths.releasePreflight 目录模板读，文件名按 layout.specFile 规范生成（模板不写死）。不改动样式与脚本。自检打开 #selftest。
 ==============================================================================================
-分级与折叠（2026-12-09）：高 / P0 红粗边并默认展开；中 / P1 橙边、低 / P2 灰边，默认折叠。每条头部有「展开 / 收起」按钮，顶部「展开全部 / 按重要性折叠」批量切换；折叠状态记在本机，不影响勾选与导出。
+分级与展开（2026-12-11）：所有条目默认全部展开（含已处理分组）。每条头部有「展开 / 收起」按钮可手动折叠，顶部「按重要性折叠 / 展开全部」批量切换；折叠不影响勾选与导出。
 -->
 <html lang="zh-CN" data-report-type="preflight">
 <head>
@@ -278,7 +278,7 @@ body.filter-done .version > .item.done { display: block; }
     <div class="version-pick"><label for="version-select">报告版本</label><select class="version-select" id="version-select" aria-label="选择报告版本"></select></div>
     <div class="tools">
       <div class="filters" id="filters"></div>
-      <button class="btn" id="btn-fold" type="button" title="按重要性折叠：高优先级展开，中低优先级收起">展开全部</button>
+      <button class="btn" id="btn-fold" type="button" title="按重要性折叠：高优先级展开，中低优先级收起；再点展开全部">按重要性折叠</button>
       <button class="btn" id="btn-select" type="button" title="勾选当前版本的全部待处理条目">全选待处理</button>
       <button class="btn" id="btn-clear" type="button">清空</button>
       <button class="btn quick" id="btn-advise" type="button" title="给勾选条目统一填评论「按建议修复」，再按普通流程导出" disabled>按建议修复</button>
@@ -547,9 +547,9 @@ body.filter-done .version > .item.done { display: block; }
       box.appendChild(row);
     });
   }
-  /* ---------- 按重要性折叠：高展开、中低收起；手动可切，状态记本机 ---------- */
+  /* ---------- 默认全部展开；可手动折叠，顶部可一键按重要性折叠 ---------- */
   function isHigh(it) { return it.level === '高' || it.level === 'P0'; }
-  function defaultFolded(it) {
+  function importanceFolded(it) {
     if (stKind(it.status) === 'done') return true;
     if (isHigh(it)) return false;
     return it.level === '中' || it.level === 'P1' || it.level === '低' || it.level === 'P2';
@@ -561,7 +561,7 @@ body.filter-done .version > .item.done { display: block; }
     sSet('fold:' + it.id, folded ? '1' : '0');
   }
   function applyFoldMode(mode) {
-    allItems().forEach(function (it) { setFold(it, mode === 'importance' ? defaultFolded(it) : false); });
+    allItems().forEach(function (it) { setFold(it, mode === 'importance' ? importanceFolded(it) : false); });
     var b = document.getElementById('btn-fold');
     if (b) b.textContent = mode === 'importance' ? '展开全部' : '按重要性折叠';
   }
@@ -652,8 +652,7 @@ body.filter-done .version > .item.done { display: block; }
     if (it.status === 'superseded') a.classList.add('superseded');
     a.style.order = stKind(it.status) === 'open' ? 2 : 4;
     a.id = it.id;
-    var savedFold = sGet('fold:' + it.id);
-    setFold(it, savedFold === '1' || (savedFold !== '0' && defaultFolded(it)));
+    setFold(it, false);
     return it;
   }
 
@@ -687,6 +686,7 @@ body.filter-done .version > .item.done { display: block; }
     v.ghOpen = el('div', 'group-head open'); v.ghOpen.style.order = 1;
     v.ghDone = el('div', 'group-head done'); v.ghDone.style.order = 3;
     v.ghDone.onclick = function () { v.el.classList.toggle('show-done'); };
+    v.el.classList.add('show-done');
     v.el.appendChild(v.ghOpen); v.el.appendChild(v.ghDone);
   });
   updateSel();
@@ -883,17 +883,17 @@ body.filter-done .version > .item.done { display: block; }
     })(), '');
     t('维度标签显示中文名', dimText('code-reviewer') === '通用代码审查' && dimText('backend-data-audit') === '后端数据一致性' && dimText('交互') === '交互', '');
     var lvItems = items.filter(function (it) { return /^(高|中|低|P0|P1|P2)$/.test(it.level); });
-    t('按重要性分级折叠', !!$('#btn-fold') && lvItems.length > 0 && lvItems.every(function (it) {
-      var folded = it.el.classList.contains('folded');
-      return isHigh(it) ? !folded : folded;
-    }), lvItems.map(function (it) { return it.id + ':' + it.level + (it.el.classList.contains('folded') ? '(收)' : '(展)'); }).join(' '));
-    t('展开全部按钮可切换', (function () {
+    t('默认全部展开', !!$('#btn-fold') && items.every(function (it) { return !it.el.classList.contains('folded'); }), items.length + ' 条');
+    t('已处理分组默认展开', versions.every(function (v) { return v.el.classList.contains('show-done'); }), versions.length + ' 版');
+    t('按重要性折叠 / 展开全部可切换', (function () {
       var b = $('#btn-fold'); if (!b) return false;
       var before = b.textContent;
       b.click();
-      var ok = allItems().every(function (it) { return !it.el.classList.contains('folded'); });
+      var ok = lvItems.length > 0 && lvItems.every(function (it) {
+        return it.el.classList.contains('folded') === importanceFolded(it);
+      }) && b.textContent !== before;
       b.click();
-      return ok && b.textContent === before;
+      return ok && allItems().every(function (it) { return !it.el.classList.contains('folded'); }) && b.textContent === before;
     })(), '');
 
     t('忽略按钮存在', !!$('#btn-ignore'), '');
