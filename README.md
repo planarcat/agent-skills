@@ -328,7 +328,7 @@ Claude Code 会自动发现并加载 `SKILL.md` 文件中定义的技能。技�
 
 与 guardrails **分工**：guardrails 管改中与调试；本技能影响面回归维管改后防间接漂移。
 
-- **界面类报告载体（2026-12-09）**：审查报告与优化清单用 `ui-review-pipeline/references/审查报告与优化清单模板.html`；原型设计说明用 `ui-ux-redesign/references/原型设计说明报告模板.html`（只承载原型之外的信息，原型页用正文链接指向）。两者与代码审查报告同款骨架：版本切换、默认最新、勾选评论、导出处理单、回写；落 `paths.uiPrototype` 目录模板，文件名按 `layout.specFile` 规范，不写死路径。
+- **界面类报告载体（2026-12-09）**：审查报告与优化清单用 `ui-review-pipeline/references/审查报告与优化清单模板.html`；原型设计说明用 `ui-ux-redesign/references/原型设计说明报告模板.html`（只承载原型之外的信息，原型页用正文链接指向）。两者共用通用交互骨架（版本切换、默认最新、勾选评论、导出处理单、回写），但字段体例各自专属——UI 审查用「现象 / 影响 / 期望 / 视觉对照」，原型说明用方案字段，均不套代码审查字段；落 `paths.uiPrototype` 目录模板，文件名按 `layout.specFile` 规范，不写死路径。
 - **报告载体（2026-12-08）**：L2 / L3 报告写进技能内置 `references/代码审查报告模板.html`，落点读工作区配置 `paths.codeReview`（目录模板 + `layout.specFile` 文件名规则，技能不写死）；新审查作为新版本插在最上面，默认选中最新；用户勾选 + 评论 → 导出处理单 → agent 回写同一份文件，不另存新文件、不建 index 入口。
 
 #### 9. 测试用例编写（test-case-authoring）

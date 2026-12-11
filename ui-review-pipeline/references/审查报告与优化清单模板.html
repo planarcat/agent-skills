@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <!--
 ======================== 填写说明（交付真实报告时删除本注释块内的示例数据） ========================
-本文件是【审查报告与优化清单】报告模板（由 UI&UX审查 / 界面优化设计 共用）：样式、排版、交互逻辑
-与代码审查报告同款，已固定，不得改动 <style> 与 <script>。一份需求只保留一份，新审查作为新版本
-插在最上面、版本从新到旧，默认选中最新版。
+本文件是【审查报告与优化清单】报告模板（UI&UX 审查专属，由 UI&UX审查 / 界面优化设计 共用）：
+UI 专属字段为「现象 / 影响 / 期望 / 视觉对照 / 复现路径 / 证据 / 建议修法 / 倾向」，**不是代码审查的「位置 / 问题 / 证据 / before-after / 建议」那套**；
+待处理条目按 P0 / P1 / P2 自动分区。样式、排版、交互逻辑已固定，不得改动 <style> 与 <script>。
+一份需求只保留一份，新审查作为新版本插在最上面、版本从新到旧，默认选中最新版。
 
 agent 只改下面 4 处：
 1. <title> 与顶栏 .report-sub：写「需求编号 · 需求完整名称」；#report-updated 写实际更新时间。
@@ -23,14 +24,17 @@ agent 只改下面 4 处：
      data-level="P0|P1|P2"       严重度，显示色签
      data-dim="视觉|交互|内容数据|性能打磨"  维度
      data-title="一句话问题"       必填，整条标题
-   正文写在 <script type="text/markdown">：
-     - **位置**：`文件:行`（无代码时写「未定位（仅截图）」）
-     - **问题** / **证据**（截图直接嵌 ![](绝对路径)，可点开看原图）
-     - **复现路径**：入口 / 步骤 / 现象 / 对照基线
-     - **before / after**：before＝现状截图，after＝优化后 mini mockup 或截图，同样直接嵌图
-     - **建议修法**：写具体改法，复用项目 token / DESIGN.md
-     - **倾向**：【建议修 | 建议本次忽略 | 待拍板】+ 理由（建议忽略写清触发前提 / 扩圈代价 / 可接受风险）
+   正文写在 <script type="text/markdown">，按 UI 专属字段写（不是代码审查字段）：
+     - **现象**：用户实际看到什么（表头 / 状态格 / 时间列 / 弹窗里的具体样子），配现状截图 `![现状](绝对路径)`；不要写成「文件第几行定义了什么」。
+     - **影响**：对用户使用或业务造成什么后果，一句话说清。
+     - **期望**：优化后应该是什么样（具体到显示形态、格式、空态文案），供对照。
+     - **视觉对照（before / after）**：before＝现状截图，after＝优化后 mini mockup 或真实截图，直接嵌图；两者放同一处形成并排对照。确无视觉形态的改动写「无视觉形态（…）」，不许只贴代码 diff。
+     - **复现路径**：入口 / 步骤 / 现象 / 对照基线。
+     - **证据**：截图直接嵌 `![](绝对路径)`（可点开看原图）；需要定位时再附 `文件:行`，截图优先。
+     - **建议修法**：写具体改法，复用项目 token / DESIGN.md。
+     - **倾向**：【建议修 | 建议本次忽略 | 待拍板】+ 理由（建议忽略写清触发前提 / 扩圈代价 / 可接受风险）。
    已处理条目补 <div class="resolution" data-by="agent|user" data-at="YYYY-MM-DD HH:mm">…</div>。
+   **严重度分区由脚本按 data-level（P0/P1/P2）自动生成，agent 不手写分组标题。**
 4. 回写：用户勾选**待处理**条目 + 写评论 → 导出处理单给 agent；agent 处理后直接改本文件（小改动，
    不打开、不重新打开），改 data-status、补 resolution、更新 #report-updated，回「已更新，刷新页面即可」。
    「按建议修复」/「忽略」= 给空评论的勾选条目统一填该句再普通导出；已处理条目只读。
@@ -178,6 +182,9 @@ main.wrap { padding-top: 18px; padding-bottom: 30px; }
 .group-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px; font-weight: 700; font-size: var(--fs-14); }
 .group-head .n { color: var(--muted); font-weight: 500; }
 .group-head .group-hint { color: var(--muted); font-weight: 400; font-size: var(--fs-12); }
+.group-head.sev { border-left: 4px solid var(--c41); padding-left: 8px; }
+.group-head.sev-P1 { border-left-color: var(--c43); }
+.group-head.sev-P2 { border-left-color: var(--c45); }
 .group-head.done { cursor: pointer; user-select: none; }
 .group-head.done .arrow::before { content: '▸'; }
 .version.show-done .group-head.done .arrow::before { content: '▾'; }
@@ -308,20 +315,26 @@ body.filter-done .version > .item.done { display: block; }
 
 <article class="item" data-id="v1-001" data-status="pending" data-level="P1" data-dim="交互" data-title="示例：一句话问题（交付前删除）">
 <script type="text/markdown">
-- **位置**：`src/views/order/List.vue:142`
-- **问题**：筛选条件变更后列表未回到第一页，用户看到空结果误以为无数据。
-- **证据**：![现状截图](/tmp/ui-before.png)
+- **现象**：切到「已取消」页签后列表停在第 5 页，显示空白。![现状](/tmp/ui-before.png)
+- **影响**：用户以为没有数据，反复刷新或以为单据丢了。
+- **期望**：筛选变更即回到第 1 页并显示对应状态的数据。
+- **视觉对照（before / after）**：现状![现状](/tmp/ui-before.png) → 优化后![优化后示意](/tmp/ui-after.png)
 - **复现路径**：入口=订单列表 → 步骤=切到「已取消」页签 → 现象=停在第 5 页空白 → 对照基线=应回第 1 页。
-- **before / after**：![优化后示意](/tmp/ui-after.png)
+- **证据**：![空结果实测](/tmp/ui-before.png)；`src/views/order/List.vue:142`
 - **建议修法**：在筛选变更回调里重置页码，并补空态说明。
+- **倾向**：【建议修】误判为空数据，改动量小。
 </script>
 </article>
 
 <article class="item" data-id="v1-002" data-status="fixed" data-level="P2" data-dim="视觉" data-title="示例：已处理的低风险项（交付前删除）">
 <script type="text/markdown">
-- **位置**：`src/views/order/List.vue:88`
-- **改动**：按钮间距按 token 统一，不改行为。
-- **验证**：截图对照通过。
+- **现象**：按钮间距不统一（已处理示例）。
+- **影响**：观感零散，不影响使用。
+- **期望**：按 token 统一间距。
+- **视觉对照（before / after）**：无视觉形态（低风险样式整理，已处理示例）。
+- **证据**：`src/views/order/List.vue:88`
+- **建议修法**：按钮间距按 token 统一，不改行为。
+- **倾向**：【建议修】低风险。
 </script>
 <div class="resolution" data-by="agent" data-at="2026-01-01 00:00">已按 token 调整间距，截图复验通过。</div>
 </article>
@@ -648,7 +661,7 @@ body.filter-done .version > .item.done { display: block; }
 
     a.classList.add(stKind(it.status));
     if (it.status === 'superseded') a.classList.add('superseded');
-    a.style.order = stKind(it.status) === 'open' ? 2 : 4;
+    a.style.order = stKind(it.status) === 'open' ? ({'P0':2,'高':2,'P1':4,'中':4,'P2':6,'低':6}[it.level] || 6) : 8;
     a.id = it.id;
     setFold(it, false);
     return it;
@@ -681,11 +694,13 @@ body.filter-done .version > .item.done { display: block; }
     var seen = {};
     v.items.forEach(function (it) { if (seen[it.id]) problems.push('条目编号重复：' + it.id); seen[it.id] = 1; });
 
-    v.ghOpen = el('div', 'group-head open'); v.ghOpen.style.order = 1;
-    v.ghDone = el('div', 'group-head done'); v.ghDone.style.order = 3;
+    v.ghOpen = el('div', 'group-head open sev sev-P0'); v.ghOpen.style.order = 1;
+    v.ghP1 = el('div', 'group-head open sev sev-P1'); v.ghP1.style.order = 3;
+    v.ghP2 = el('div', 'group-head open sev sev-P2'); v.ghP2.style.order = 5;
+    v.ghDone = el('div', 'group-head done'); v.ghDone.style.order = 7;
     v.ghDone.onclick = function () { v.el.classList.toggle('show-done'); };
     v.el.classList.add('show-done');
-    v.el.appendChild(v.ghOpen); v.el.appendChild(v.ghDone);
+    v.el.appendChild(v.ghOpen); v.el.appendChild(v.ghP1); v.el.appendChild(v.ghP2); v.el.appendChild(v.ghDone);
   });
   updateSel();
 
@@ -713,10 +728,21 @@ body.filter-done .version > .item.done { display: block; }
       b.onclick = function () { filter = f[0]; applyFilter(); renderFilters(); };
       filtersEl.appendChild(b);
     });
-    current.ghOpen.innerHTML = '';
-    current.ghOpen.appendChild(el('span', 'arrow', ''));
-    current.ghOpen.appendChild(el('span', '', '待处理'));
-    current.ghOpen.appendChild(el('span', 'n', c.open + ' 条' + (c.open ? ' · 勾选后可导出给 agent' : '')));
+    [
+      { head: current.ghOpen, key: 'P0', name: 'P0 阻断' },
+      { head: current.ghP1, key: 'P1', name: 'P1 重要' },
+      { head: current.ghP2, key: 'P2', name: 'P2 打磨' }
+    ].forEach(function (s, idx) {
+      var n = current.items.filter(function (it) {
+        var lv = it.level;
+        return stKind(it.status) === 'open' && (lv === s.key || lv === ({P0:'高',P1:'中',P2:'低'}[s.key]));
+      }).length;
+      s.head.innerHTML = '';
+      s.head.appendChild(el('span', 'arrow', ''));
+      s.head.appendChild(el('span', '', s.name));
+      s.head.appendChild(el('span', 'n', n + ' 条' + (n && idx === 0 ? ' · 勾选后可导出给 agent' : '')));
+      s.head.hidden = n === 0;
+    });
     current.ghDone.innerHTML = '';
     current.ghDone.appendChild(el('span', 'arrow', ''));
     current.ghDone.appendChild(el('span', '', '已处理'));
@@ -858,7 +884,12 @@ body.filter-done .version > .item.done { display: block; }
     var bad = [];
     $$('.item-body *, .summary *').forEach(function (n) { if (!OK_TAGS.test(n.tagName)) bad.push(n.tagName); });
     t('正文里的尖括号未被当成标签', bad.length === 0, bad.join(','));
-    t('版本下拉与分组标题已生成', !!(versionSel.options.length && current && current.ghOpen && current.ghDone), '');
+    t('版本下拉与分组标题已生成', !!(versionSel.options.length && current && current.ghOpen && current.ghP1 && current.ghP2 && current.ghDone), '');
+    t('待处理按严重度分区', !!current && current.items.filter(function (it) { return stKind(it.status) === 'open'; }).every(function (it) {
+      var o = +it.el.style.order;
+      return /^(P0|高)$/.test(it.level) ? o === 2 : /^(P1|中)$/.test(it.level) ? o === 4 : o === 6;
+    }), '');
+    t('UI 专属字段体例', items.every(function (it) { return !/^-\s+\*\*位置\*\*/m.test(it.body) && !/^-\s+\*\*before \/ after\*\*/m.test(it.body); }), '无代码审查式字段');
     t('最新版计数', current ? (function () { var c = counts(current); return c.all === current.items.length && c.open + c.done === c.all; })() : false, current ? JSON.stringify(counts(current)) : '');
     t('历史版计数', versions.every(function (v) { var c = counts(v); return c.all === v.items.length && c.open + c.done === c.all; }), versions.map(function (v) { return v.id + ':' + JSON.stringify(counts(v)); }).join(' '));
     t('承接链接目标存在', $$('.item-body .carry').every(function (a) { var id = a.hash.replace('#', ''); return items.some(function (it) { return it.id === id; }); }), '');
