@@ -42,10 +42,10 @@ description: "工作区特定内容的唯一出处 + 懒初始化流程。**配�
 | `layout` | **目录布局**：worktree 根（`worktreesRoot`）、主仓与主分支检出根（`checkoutsRoot`）等目录口径——各工作区不同，技能正文一律不写死 | 创建分支、分支合入检查、清理分支、本地服务定位 |
 | `tapdWorkspaces`（或对应需求系统的项目键） | 项目别名 → 项目 id | TAPD 待办查询、TAPD 需求撰写、需求拆解、日报撰写 |
 | `paths` | 各类产物路径：需求拆解（`requirementBreakdown`）、日报（`dailyReport`）、知识库（`knowledge`）、方案（`plans`）、改动记录（`logs`/`blogs`）、接口快照（`apiSnapshots`）、视觉路径卡目录（`visualRoutes`）、**界面原型与设计稿 / 审查报告与优化清单 / 原型设计说明报告**（`uiPrototype`，三类同目录，文件名按 `layout.specFile` 规范区分）、**长输出文档**（`outputDocs`）、**代码审查报告**（`codeReview`）、**发布预检报告**（`releasePreflight`）——后两者值＝目录模板（可含 `<需求段>` 占位符），文件名按 `layout.specFile` 规范生成，技能只读、不写死 | 需求拆解、日报三件套、知识沉淀、改动记录、方案、接口快照、视觉路径记忆、界面优化设计、各技能的长输出交付、**代码审查 / 发布预检报告**（用法见 `开发中规范` Part E，本技能只登记键） |
-| `devPorts` | 端口段位 / 分配规则（可带 `_note` 写明未定端） | 创建分支（起服务）、类人测试 |
-| `devServers` | **开发服务器地址，有序数组**：`list[]` 每项 `name` / `scope`（`local` \| `shared`）/ `url` / `desc`（可带 `lanUrls`）；`probeBy`（`port` \| `path`）+ `pathPattern`。**第 1 项写本机、后面写共享开发服务器**——起服务前按序查：本机在跑 → 共享服务器已起该需求 → 都没有才自己起 | 类人测试、自测验收、任何需要起服务来测的技能 |
-| `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人测试、测试用例编写、需求拆解（接口查证） |
-| `testEnv` | **端前缀** → 测试环境访问地址（`web`；`null`＝未提供）+ `desc` | 类人测试、自测验收、需求拆解与审查（需要提测试地址时） |
+| `devPorts` | 端口段位 / 分配规则（可带 `_note` 写明未定端） | 创建分支（起服务）、类人视觉检查、测试或验收 |
+| `devServers` | **开发服务器地址，有序数组**：`list[]` 每项 `name` / `scope`（`local` \| `shared`）/ `url` / `desc`（可带 `lanUrls`）；`probeBy`（`port` \| `path`）+ `pathPattern`。**第 1 项写本机、后面写共享开发服务器**——起服务前按序查：本机在跑 → 共享服务器已起该需求 → 都没有才自己起 | 类人视觉检查、测试或验收、自测验收、任何需要起服务来测的技能 |
+| `testAccounts` | 数组，**一条＝一个身份**：`role` / `end` / `username` / `password` / `desc` / `since` | 类人视觉检查、测试或验收、测试用例编写、需求拆解（接口查证） |
+| `testEnv` | **端前缀** → 测试环境访问地址（`web`；`null`＝未提供）+ `desc` | 类人视觉检查、测试或验收、自测验收、需求拆解与审查（需要提测试地址时） |
 | `ade` | **可委派的编码工具（ADE）**：`tools[]` 有序数组，每项 `id`（`codex` / `pi` / 其它）、`label`、`mcp`（MCP 服务名）、`enabled`、`model`、`reasoningEffort`、`options`（工具专有参数）。**顺序即降级优先级**：先第一个，不可用换下一个；具体动作由 `onUnavailable`（`next` / `self` / `ask`，默认 `next`）与 `onExhausted`（`self` / `ask`，默认 `self`）决定——可配成停下询问，也可配成调用方直接接手。`model` / `reasoningEffort` 必填，技能不写死、不继承服务端默认。缺键按缺项铁律带建议问一次。细则见 `ade-delegation/references/工作区配置手册.md` | ade-delegation（开发委派） |
 | `deployment` | **预部署事项**：`beforeRelease`（上线前要做的事）/ `afterRelease`（上线后要做的事）/ `permissions`（要配置的权限 / 白名单）/ `notify`（要通知谁、何时发）——每项写清 `what`（做什么）+ `how`（怎么做 / **权限与系统配置类写清后台进入路径、按钮/页签与字段** / 脚本路径）+ `owner`（真实姓名或 agent）+ `verify`（怎么算完成）。**缺键 → 按缺项铁律问用户，不编、不搜、不默认兜底** | 发布预检（第三步） |
 
