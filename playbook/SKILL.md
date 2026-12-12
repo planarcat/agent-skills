@@ -29,6 +29,23 @@ description: "技能总入口：技能地图 + 流程路由 + 状态判定。**�
 3. **新增本库技能必须登记到本文件的地图**，否则等于没装（agent 找不到）。
 4. 技能正文互相引用时用**条件引用**（"装了 X 就读它的 Y 节；没装也不影响"）——**跨仓库引用同样**：两库各自独立安装，不许写硬依赖。
 
+## 报告格式选型（2026-12-12 用户口径）
+
+**判定**：报告要视觉对照 / 要交互（勾选处置、评论、版本切换、折叠）→ **HTML 模板**；纯结论 / 清单 / 交付物 → **Markdown 模板**。类型之间不强行统一，同一类型共用一套骨架，别各造各的。
+
+| 类型 | Skill | 报告 | 模板 / 落点 |
+| :-- | :-- | :-- | :-- |
+| HTML 交互 | `full-code-review` | 代码审查报告 | `references/代码审查报告模板.html` → `paths.codeReview` |
+| HTML 交互 | `release-preflight` | 发布预检报告 | `references/发布预检报告模板.html` → `paths.releasePreflight` |
+| HTML 交互 | `ui-review-pipeline` | UI 审查报告与优化清单 | `references/审查报告与优化清单模板.html` → `paths.uiPrototype` |
+| HTML 交互 | `ui-ux-redesign` | 原型设计说明报告 | `references/原型设计说明报告模板.html` → `paths.uiPrototype` |
+| Markdown | `human-like-testing` | 类人测试报告 | SKILL.md §测试报告模板 → 环境卡「沉淀」项 |
+| Markdown | `test-case-authoring` | 测试编写交付物 | SKILL.md §交付物 → `paths.outputDocs` |
+| Markdown | `impact-surface-audit` | 影响面报告（6 段） | SKILL.md §Phase 6 → `paths.outputDocs` |
+| Markdown | `one-shot-delivery` | 完成报告 | SKILL.md §S9 表格（对话内，不落文件） |
+
+**四份 HTML 共用一套骨架**：`article.item` + `data-id/status/level/dim` + `script.version-summary`、默认全展开、版本切换默认最新。改骨架要四份同步改，否则格式分叉。
+
 ## 开发规范（用户口径）
 
 **自动推送是硬性要求、不是建议（2026-11-13 口径）：commit 照常，闭环即必须推，不问要不要推、不设次数上限。**
