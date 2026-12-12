@@ -1,6 +1,6 @@
 ---
 name: human-like-testing
-description: "Human-like testing ONLY (no fixes): operate a real browser like a user (headed, or script-driven via ego-browser) — exercise scenarios, collect evidence (console/network/DOM), judge pass/fail, locate the failing layer, deliver an evidence-chain report (root causes + fix directions). Never modify code. Hybrid shells (Tauri/Electron) in scope: client WebView engine (macOS WKWebView) differs from Chromium — WebKit-sensitive changes (SVG/SMIL animation, paint server, gradients, CSS animation edge cases) must run the 双引擎验证链, not Chromium-only checks. Test accounts (lazy-init): read `testAccounts` in 工作区配置.json; missing role → ask user once, append (keep valid JSON), reuse; never guess or echo credentials. Use when user says 类人视觉检查, 类人测试, 类人验收, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, 验证客户端界面, human-like testing, exploratory testing. Read workspace 测试环境卡 first; if absent, create one interactively. Not for writing test cases (测试用例编写), impact audits (影响面终审), or code fixes."
+description: "Human-like testing ONLY (no fixes): operate a real browser like a user, collect evidence, judge pass/fail, locate the failing layer, deliver an evidence-chain report. Never modify code. Use when 类人视觉检查, 类人测试, 类人验收, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, 验证客户端界面, human-like testing, exploratory testing. Not for 测试用例编写, 影响面终审 or code fixes. Hybrid-shell/WebKit, testAccounts lazy-init, 测试环境卡 and 双引擎验证链 rules are in 正文."
 ---
 
 # 类人视觉检查、测试或验证（有头浏览器实时操作 + 证据链测试报告，只测不修）

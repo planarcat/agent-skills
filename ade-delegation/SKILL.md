@@ -1,17 +1,7 @@
 ---
 name: ade-delegation
 description: >-
-  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent
-  (Codex / pi / others) implements. Trigger: write/modify/refactor/fix/review code, implement features,
-  debug, resolve merge conflicts (解决合并冲突 / 变基冲突), code review (代码审查), or coding-agent
-  availability notice. ROUTE FIRST per §1, before any probe or cache check: very simple tasks are never
-  delegated — trivial frontend UI tweaks (text/copy, styles, show/hide), mechanical code commenting,
-  other one-spot few-line mechanical edits; caller does them DIRECTLY. The rest goes to the first
-  available ADE tool per workspace config `ade.tools` order — e.g. config lists [codex, pi] → try codex
-  first, fall back to pi; config lists [pi] → pi directly. Every tool's model and thinking level is read
-  from config, never hardcoded. On unavailability, follow workspace config `ade.onUnavailable`
-  (next / self / ask) and `ade.onExhausted` (self / ask) — do not hardcode "caller always takes over".
-  停用某个工具（关闭派遣 codex / pi）→ 对应 tools 项设 `enabled: false`，技能跳过它不探活不试派；全部停用等同空 tools。Config schema: see references/工作区配置手册.md.
+  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent (Codex / pi / others) implements. Use for write/modify/refactor/fix/review code, implement features, debug, 解决合并冲突, 变基冲突, 代码审查, 编码委派, coding-agent availability. Route per §1 before any probe: trivial edits caller does directly; everything else delegates via config `ade.tools`, honoring `enabled: false`, `onUnavailable`, `onExhausted`, with models from config. Full routing in §1–§4; config schema in references/工作区配置手册.md.
 ---
 
 # 调用方（产品经理）↔ ADE 执行工具（开发者）协作规范

@@ -1,6 +1,6 @@
 ---
 name: development-guardrails
-description: "Mandatory before editing source. ALWAYS Read this SKILL.md before first Write/Edit (listing ≠ compliance). A: code changes — necessary, restrained comments. B: debugging — evidence first, no blind changes. D: post-merge / closing ticket / re-verification / EOD — one reproducible on-site conclusion; green tests ≠ verification. E: any reply — long output (30+ lines, big tables, multi code blocks) or copy-destined text (TAPD/Feishu/IM, commits, prompts, commands) → doc + auto-open; chat keeps conclusion + path. F: after review — fix non-behavioral items (tests, comments, docs, dead code, lint) directly. Plus identity guard (核对本会话需求 id). Java (阿里 P3C 黄山版): writing/editing/reviewing Java or says Java 规范/阿里规约/P3C → Read references/java-coding-standards/Java编码规范.md, follow 三级规约. Use for 修改代码, 写代码, 实现, 修复, bug, 报错, 调试, 埋点, 重构, refactor, fix, patch, implement, 开发中规范, @开发中规范, 验收, 复验, 现场结论, 置已解决, 上线后核对, 汇报, 输出, 长输出, 可复制文案, 自动打开, 写成文档, Java 规范, 阿里规约, P3C, 写 Java, Java 代码评审, Java 代码质量."
+description: "Mandatory before editing source. ALWAYS Read this SKILL.md before first Write/Edit (listing ≠ compliance). Use for 修改代码, 写代码, 实现, 修复, bug, 报错, 调试, 埋点, 重构, refactor, fix, patch, implement, 开发中规范, @开发中规范, 验收, 复验, 现场结论, 置已解决, 上线后核对, 汇报, 输出, 长输出, 可复制文案, 自动打开, 写成文档, Java 规范, 阿里规约, P3C, 写 Java, Java 代码评审, Java 代码质量. Parts A/B/D/E/F, identity guard and Java P3C routing live in 正文「触发清单」「适用判断」§5b; read them there."
 ---
 
 # 开发中规范
