@@ -3,7 +3,7 @@ name: human-like-testing
 description: "Human-like testing ONLY (no fixes): operate a real browser like a user (headed, or script-driven via ego-browser) — exercise scenarios, collect evidence (console/network/DOM), judge pass/fail, locate the failing layer, deliver an evidence-chain report (root causes + fix directions). Never modify code. Hybrid shells (Tauri/Electron) in scope: client WebView engine (macOS WKWebView) differs from Chromium — WebKit-sensitive changes (SVG/SMIL animation, paint server, gradients, CSS animation edge cases) must run the 双引擎验证链, not Chromium-only checks. Test accounts (lazy-init): read `testAccounts` in 工作区配置.json; missing role → ask user once, append (keep valid JSON), reuse; never guess or echo credentials. Use when user says 类人视觉检查, 类人测试, 类人验收, 像人一样测试, 测一下, 自测, 点一遍验收, 测试报告, 验收一下, 验证客户端界面, human-like testing, exploratory testing. Read workspace 测试环境卡 first; if absent, create one interactively. Not for writing test cases (测试用例编写), impact audits (影响面终审), or code fixes."
 ---
 
-# 类人视觉检查、测试或验收（有头浏览器实时操作 + 证据链测试报告，只测不修）
+# 类人视觉检查、测试或验证（有头浏览器实时操作 + 证据链测试报告，只测不修）
 
 > **工作区配置铁律（2026-11-19 用户口径 · 先于一切动作）**：本技能用到的全部工作区特定值只从**工作区配置**读，配置可能在**仓库 `AGENTS.md` 正文**里（会自动进系统上下文），也可能在 `AGENTS.md` **指到的专门配置文件**里（有指针就按指针读）。**上下文里没有本技能需要的某项配置 → 停下来问用户要**，禁止自行搜索文件系统、禁止默认路径兜底、禁止自己找（含搜代码 / 文档 / git 历史）、自己编、自己猜；配置相关值**不对或没有 → 中断所有工作**，先问，等用户补齐再继续。本技能读取：`testAccounts`（测试账号）、`testEnv`（被测地址）、`devServers`（开发服务器地址，需要服务时按序探测；**agent 不自己起服务**，查不到就请用户起）、md›测试›环境卡（测试环境卡路径）。细则见 `workspace-config`（装了才读；没装按本条执行）。
 
@@ -32,7 +32,7 @@ description: "Human-like testing ONLY (no fixes): operate a real browser like a 
 
 本 skill 方法与项目无关；项目差异全部收敛在一张环境卡里。查找顺序：
 
-1. 工作区根 `AGENTS.md` / `CLAUDE.md` 的「类人视觉检查、测试或验收」章节
+1. 工作区根 `AGENTS.md` / `CLAUDE.md` 的「类人视觉检查、测试或验证」章节
 2. `docs/testing/测试环境卡.md`（或 `Docs/` 下同名文档）
 3. 都没有 → **现场摸底生成**（看登录、试取证；要起服务按第 0.2 步交给用户），请用户确认后落卡
 

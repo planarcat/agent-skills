@@ -24,7 +24,7 @@ description: "Tests workflow in three parts—pick by user intent. Part A: add/w
 
 > 原 `e2e-console-monitoring` 已并入 Part B。
 > **装了 `视觉路径记忆`（`visual-route-memory`）时**：Part B / C 要靠画面 / 截图判断结果，先按它查卡复用进入状态 + 走最短路径把画面调出来，不重新摸索登录与菜单；没装不影响。
-> **Part B / C 跑 E2E 需要登录**时，账号取 `工作区配置.json` 的 `testAccounts`（按 `role` / `end` 选）；**缺哪条问用户要哪条**，要到立刻追加进数组（保持合法 JSON，见 `类人视觉检查、测试或验收`「测试账号」）；报告里不复述密码。
+> **Part B / C 跑 E2E 需要登录**时，账号取 `工作区配置.json` 的 `testAccounts`（按 `role` / `end` 选）；**缺哪条问用户要哪条**，要到立刻追加进数组（保持合法 JSON，见 `类人视觉检查、测试或验证`「测试账号」）；报告里不复述密码。
 
 ---
 
