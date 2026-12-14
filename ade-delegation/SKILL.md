@@ -21,7 +21,7 @@ description: >-
 >
 > 实测事故：2026-11-27 开发 TAPD 1003552 时，Codex 读到旧版 §1 后回报「本会话没有提供 `codex-agent` MCP 工具，无法发起开发委派」并停手，白白浪费一轮往返。
 
-在本工作流中，**当前调用方担任产品经理与验收者**（与用户对齐需求、拆解任务、审核交付），**工作区配置的首个可用 ADE 工具担任实际开发者**；工具不可用时按工作区配置 `ade.onUnavailable` / `ade.onExhausted` 决定是降级、调用方接手还是停下询问（§2），**不在技能里写死「一律自己接手」**。
+在本工作流中，**当前调用方担任产品经理与验收者**（与用户对齐需求、拆解任务、审核交付），**工作区配置的首个可用 ADE 工具担任实际开发者**；工具不可用时按工作区配置 `ade.onUnavailable` / `ade.onExhausted` 决定（§2）；**默认 `ask`——配置没显式给 `self` 备用路径时，工具不可用必须停下问用户，禁止自己接手实现**（配置路线不可达铁律，见 `工作区配置`）。
 
 ## 1. 路由分工：何时委派，何时直接处理
 
@@ -53,11 +53,11 @@ description: >-
 | 开关 | 取值 | 语义 |
 | --- | --- | --- |
 | `ade.scenarios.develop.onUnavailable`（缺则 `ade.onUnavailable`） | `next`（默认） / `self` / `ask` | 某个工具不可用时：换下一个 / 调用方接手 / 停下询问 |
-| `ade.scenarios.develop.onExhausted`（缺则 `ade.onExhausted`） | `self`（默认） / `ask` | 所有工具都不可用时：调用方接手 / 停下询问 |
+| `ade.scenarios.develop.onExhausted`（缺则 `ade.onExhausted`） | `ask`（默认） / `self` | 所有工具都不可用时：停下询问 / 调用方接手（**`self` 必须是配置显式给的备用路径**，禁止自行推断） |
 
-| 配置 | 做法（`onUnavailable=next` / `onExhausted=self`） |
+| 配置 | 做法（`onUnavailable=next` / `onExhausted=ask`） |
 | --- | --- |
-| `[codex, pi]` | 先试 codex；codex 不可用 → 换 pi；都不可用 → 按 `onExhausted`（默认调用方自己做） |
+| `[codex, pi]` | 先试 codex；codex 不可用 → 换 pi；都不可用 → 按 `onExhausted`（默认停下问，除非配置显式 `self`） |
 | `[pi]` | 直接派 pi；pi 不可用 → 按 `onExhausted` |
 | `[pi, codex]` | 先试 pi；pi 不可用 → 换 codex |
 | `[codex(enabled:false), pi]` | codex 停用 → 直接派 pi，不探活 codex；与「只配 pi」等价 |
@@ -73,7 +73,7 @@ description: >-
 
 ### 2.2 可用性缓存（按工具 id 分块，跨会话）
 
-**查完缓存自己定，不向用户申请**（2026-12-08 用户口径，仅在 `ade.onUnavailable` / `onExhausted` 均为 `self` / `next` 时成立）：读一次缓存就按 §2.1 走完——不停下、不抛选择题、不等授权，告知只需一句话。**配置为 `ask` 时本条不适用，必须停下询问。**
+**查完缓存自己定，不向用户申请**（2026-12-08 用户口径，仅在配置**显式给了 `self` 备用路径**时成立；`onExhausted` 默认 `ask`，命中 `ask` 必须停问）：读一次缓存就按 §2.1 走完——不停下、不抛选择题、不等授权，告知只需一句话。**配置为 `ask` 时本条不适用，必须停下询问。**
 
 缓存文件：`<工作区根>/.ade-availability-cache.json`（建议进 `.gitignore`），**按工具 id 分块**：
 
@@ -114,12 +114,12 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
    - `next`（默认）→ 按 `ade.tools` 顺序换下一个；无下一个 → 走 `onExhausted`。
    - `self` → 调用方立即接手做完，后续候选不试。
    - `ask` → **停下询问用户**，列清工具名 / 失败原因原文 / 可重试时间，给「调用方接手 / 等恢复重试 / 换另一个工具」三个选项；未回复不开工、不自行接手、不跳下一个。
-3. **`onExhausted`**：`self`（默认）→ 调用方自己接手，一句话告知；`ask` → 停下询问用户，列出所有工具失败原因，未回复不开工。
+3. **`onExhausted`**：`ask`（默认）→ **停下询问用户**，列出所有工具失败原因，未回复不开工；`self`（**仅配置显式给出，禁止自行推断**）→ 调用方自己接手，一句话告知。
 4. **只有配置为 `self` 时才禁止抛选择题**；配置为 `ask` 时必须问，不许替用户决定。
 
 **缓存到期复测**：`unavailable` 且已到期 → 下次委派任务时**用本任务试派一次**（不额外发探活任务）；成功则置 `available` 并继续委派，失败则刷新缓存（新时间优先，无则 +5h），本轮不再重试。
 
-**复测每轮最多一次，禁止失败后连续重试**。审查类若最终全部不可用、由调用方自查，结论里注明「ADE 工具不可用，本次为调用方自查」。
+**复测每轮最多一次，禁止失败后连续重试**。审查类最终全部不可用：**只有配置显式 `self` 才由调用方自查**并注明「ADE 工具不可用，本次为调用方自查」；否则按配置路线不可达铁律停问，不许自行顶替。
 
 **注意区分"客户端 3 分钟超时"**：报错 `timed out after 3m0s: context deadline exceeded` **不是工具故障**，不得标记 `unavailable`；改用异步工具组或对 pi 延长 `timeout_ms`。
 
