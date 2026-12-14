@@ -38,7 +38,7 @@ description: >-
   - 功能开发、业务逻辑改动、状态流转、接口联调、复杂前端交互
   - Bug 排查与修复、代码重构、多文件改动、测试用例编写
   - **Git 改动类操作**：解决合并冲突 / 变基冲突、分支合并与冲突善后等**会改动代码或仓库内容**的操作（`git status` / `log` / `diff` / `grep` 等只读排查除外，§5 前置核对照常由调用方自行执行）
-  - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给按配置选中的 ADE 工具（Codex 用 `codex` / `codex-review`，pi 用只读 `pi` 或 `no_tools=true`；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过配置的 ADE 工具**（工具不可用按 §2 配置开关处理：`self` 时调用方自己审、`ask` 时先问，见 §2）；审查后发现需要直接修复的问题，同样按本分工交由工具修改（非常简单的直接处理项除外）。
+  - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给按配置选中的 ADE 工具（Codex 用 `codex` / `codex-review`，pi 配 `access: readonly`（agent 读 Pi MCP 的 schema 自行映射只读参数）；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过配置的 ADE 工具**（工具不可用按 §2 配置开关处理：`self` 时调用方自己审、`ask` 时先问，见 §2）；审查后发现需要直接修复的问题，同样按本分工交由工具修改（非常简单的直接处理项除外）。
   - 所有后端代码与脚本开发（命中上面「非常简单」判定的除外——如后端机械注释/屏蔽，纯注释动作不算开发）
   - 真拿不准是否算「非常简单」时，默认委派；但**明显命中上面「非常简单」清单的（如纯文案改名、单处样式、显隐切换、临时注释/屏蔽一段代码加 TODO），属于已判定、不算拿不准，禁止以「不确定」为由外派**。
 
@@ -139,9 +139,9 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 ### 3.2 Codex（工具 `codex-start` / `codex-reply-start` / `codex-status` / `codex-result` 等）
 
 1. **默认走异步工具组**（避免撞客户端 3 分钟超时）：
-   - 新任务：`codex-start`（`cwd`、`sandbox: "workspace-write"`、`prompt`、`model`、`model_reasoning_effort`）→ 返回 `jobId` / `threadId`。
+   - 新任务：`codex-start`（`cwd`、`prompt`、`model`、`model_reasoning_effort`；权限按配置 `access` 查 schema 映射）→ 返回 `jobId` / `threadId`。
    - 追问 / 补充 / 验收打回：复用同一 `threadId` 调 `codex-reply-start`。
-   - 代码审查：`codex-review-start`，或只读 `codex-start` + `sandbox: "read-only"`。
+   - 代码审查：`codex-review-start`，或 `codex-start` + 配置 `access: readonly`（查 schema 映射只读参数）。
    - 轮询取结果：`codex-status`（`jobId` + 上次的 `cursor`，`wait_ms` 最大 60000）到终态，再 `codex-result`（`jobId`）。
    - 仅确定 1 分钟内完成的极短任务可用阻塞式 `codex` / `codex-reply` / `codex-review`。
 2. **参数坑（实测 2026-11-27）**：`sandbox` 必填且在 `args` 里；`codex-status` 的 `wait_ms` ≤ 60000；`allow_subagents` 只在新建会话时定、中途不可改。
@@ -152,7 +152,7 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 
 1. **新任务**：`pi(prompt, cwd, model, thinking)` → 阻塞返回最终答案 + `[session: id]`，追问用 `pi_reply(session, prompt)`。
 2. **`prompt` 必须自包含**——pi 看不到本对话，文件路径、目标、约束、产出格式全写进去。
-3. **只读审查**：传 `tools` 白名单（如 `read,grep,ls`）或 `no_tools=true`，避免它改文件；`cwd` 用绝对路径。
+3. **只读审查**：按配置 `access: readonly` 读 Pi MCP 的 schema，决定传 `tools` 白名单还是 `no_tools`，不在技能里写死具体值；`cwd` 用绝对路径。
 4. **传输**：默认 `rpc`（运行中可用 `pi_send` 插话 / 排队 / 中止，用 `pi_running` 查正在跑的 turn）；`print` 跑起来够不着。长任务用 `rpc` + 必要时调大 `timeout_ms`。
 5. **无权限系统**：默认工具集能改文件、跑 shell（以用户身份在 `cwd` 内），只读任务务必按第 3 条限制。
 6. **模型/思考强度**：从配置读；pi 的 `thinking` 取值 `off/minimal/low/medium/high/xhigh/max`，`model` 用 `pi_models` 列出的 id（但**不要拿 `pi_models` 当探活**，只在需要确认模型 id 时读）。
