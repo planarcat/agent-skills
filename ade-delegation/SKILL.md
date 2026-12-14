@@ -1,7 +1,7 @@
 ---
 name: ade-delegation
 description: >-
-  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent (Codex / pi / others) implements. Use for write/modify/refactor/fix/review code, implement features, debug, 解决合并冲突, 变基冲突, 代码审查, 编码委派, coding-agent availability. Route per §1 before any probe: trivial edits caller does directly; everything else delegates via config `ade.tools`, honoring `enabled: false`, `onUnavailable`, `onExhausted`, with models from config. Full routing in §1–§4; config schema in references/工作区配置手册.md.
+  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent (Codex / pi / others) implements. Use for write/modify/refactor/fix/review code, implement features, debug, 解决合并冲突, 变基冲突, 代码审查, 编码委派, coding-agent availability. Route per §1 before any probe: trivial edits caller does directly; everything else delegates via per-scenario config `ade.scenarios.develop` (fallback `ade.tools`), honoring `enabled: false`, `onUnavailable`, `onExhausted`, with models from config. Full routing in §1–§4; config schema in references/工作区配置手册.md.
 ---
 
 # 调用方（产品经理）↔ ADE 执行工具（开发者）协作规范
@@ -48,12 +48,12 @@ description: >-
 
 ### 2.1 按配置顺序选工具
 
-读 `ade.tools` 数组，**顺序即优先级**；**先过滤停用项**：`enabled: false` 的工具整项跳过——不探活、不试派、不算候选，等同没配。剩下的才进入下面的判断。同时读两个行为开关（缺项按默认值，不另外问）：
+**按场景读**：开发委派固定读 `ade.scenarios.develop.tools`；该场景键或 `tools` 缺失 → 回退顶层 `ade.tools`（旧配置不失效）。读到的数组**顺序即优先级**；**先过滤停用项**：`enabled: false` 的工具整项跳过——不探活、不试派、不算候选，等同没配。剩下的才进入下面的判断。同时读两个行为开关（缺项按默认值，不另外问）：
 
 | 开关 | 取值 | 语义 |
 | --- | --- | --- |
-| `ade.onUnavailable` | `next`（默认） / `self` / `ask` | 某个工具不可用时：换下一个 / 调用方接手 / 停下询问 |
-| `ade.onExhausted` | `self`（默认） / `ask` | 所有工具都不可用时：调用方接手 / 停下询问 |
+| `ade.scenarios.develop.onUnavailable`（缺则 `ade.onUnavailable`） | `next`（默认） / `self` / `ask` | 某个工具不可用时：换下一个 / 调用方接手 / 停下询问 |
+| `ade.scenarios.develop.onExhausted`（缺则 `ade.onExhausted`） | `self`（默认） / `ask` | 所有工具都不可用时：调用方接手 / 停下询问 |
 
 | 配置 | 做法（`onUnavailable=next` / `onExhausted=self`） |
 | --- | --- |
