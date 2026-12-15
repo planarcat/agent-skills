@@ -136,10 +136,20 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 
 配置缺 `model` → 按缺项铁律问用户，不猜、不继承服务端默认。其它工具按同样的映射思路：配置统一用 `model` / `reasoningEffort`，调用时翻成该工具的参数名。
 
+**Codex 的 `model` 特例（2026-12-15 用户口径：必须能调配置指定的模型，含不在 per-session enum 里的模型）**：`codex-start` 的 per-session `model` 有 MCP enum（本地 `mcp-agents` 当前只收 `gpt-6.2-astra` / `gpt-5.6-terra`），与 MCP **启动参数** `--model`（写在 workspace 的 `mcp_config.json`，无 enum 校验）是两条独立通道。配置 `model` 的落参规则：
+
+| 配置 `model` 状态 | 做法 |
+| --- | --- |
+| 在 `codex-start` schema 的 `model` enum 内 | 显式传 `model` |
+| 不在 enum，但等于 MCP 启动配置 `--model` 的值 | **不传 `model`**，继承启动默认——实际跑的就是配置指定的模型，不算违反「从配置读」 |
+| 既不在 enum、也不等于启动默认 | 按配置路线不可达铁律**停问**，禁止自行换模型名 |
+
+enum 与启动值都从当前 MCP 现场读（schema / `mcp_config.json`），不在技能里写死。`reasoningEffort` 照旧从配置读并直接传（Codex enum 当前为 `medium`/`high`/`xhigh`/`max`）。
+
 ### 3.2 Codex（工具 `codex-start` / `codex-reply-start` / `codex-status` / `codex-result` 等）
 
 1. **默认走异步工具组**（避免撞客户端 3 分钟超时）：
-   - 新任务：`codex-start`（`cwd`、`prompt`、`model`、`model_reasoning_effort`；权限按配置 `access` 查 schema 映射）→ 返回 `jobId` / `threadId`。
+   - 新任务：`codex-start`（`cwd`、`prompt`、`model`（按 §3.1 Codex 特例决定是否传）、`model_reasoning_effort`；权限按配置 `access` 查 schema 映射）→ 返回 `jobId` / `threadId`。
    - 追问 / 补充 / 验收打回：复用同一 `threadId` 调 `codex-reply-start`。
    - 代码审查：`codex-review-start`，或 `codex-start` + 配置 `access: readonly`（查 schema 映射只读参数）。
    - 轮询取结果：`codex-status`（`jobId` + 上次的 `cursor`，`wait_ms` 最大 60000）到终态，再 `codex-result`（`jobId`）。
