@@ -96,7 +96,7 @@ S5 / S6 / S7 每阶段结束必须留下**可核验凭据**，进 S9 前逐一�
 
 1. 首次改源码前 **Read `开发中规范` 全文**，按 Part A / B / D 执行（强制响应要求，不因本技能存在而豁免）。
 2. Java 侧按 `开发中规范` 的 Java 语言分支（内置阿里 P3C 黄山版）写，不另立规范。
-3. 派活按 `开发委派`：读 `ade.scenarios.develop` 能力声明数组（每项 provider/model/effort，**不写通道**），agent 现场发现能驱动该 provider 的通道并自主选（直连 > 单跳 > 多跳，链深 2 跳）；某能力全通道不通换下一项，走到数组末项 `self` 接手；旧写法按 `onUnavailable` / `onExhausted`。
+3. 派活按 `开发委派`：读 `ade.scenarios.develop` 能力声明数组（每项 provider/model/effort，**不写通道**），agent 现场发现能驱动该 provider 的通道、自己判断用哪个（不预设优先级，链深 2 跳）；某能力全通道不通换下一项，走到数组末项 `self` 接手；旧写法按 `onUnavailable` / `onExhausted`。
 4. **开发阶段不逐文件汇报请示**，整体完成后一次性给改动摘要，直接进 S4。
 5. **ADE 全部不可用时**：配置显式给了备用（`ade.scenarios.develop` 数组末项 `"self"`，或旧写法 `onExhausted: self`）→ 派本地开发 subagent 写（不是主 agent 亲手写，见下方）；**没给 `self` → 停下问用户怎么做**，禁止自行推断「可以派 subagent 自己实现」。
 

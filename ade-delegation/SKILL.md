@@ -1,14 +1,14 @@
 ---
 name: ade-delegation
 description: >-
-  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent (Codex / pi / others) implements. Use for write/modify/refactor/fix/review code, implement features, debug, 解决合并冲突, 变基冲突, 代码审查, 编码委派, coding-agent availability. Route per §1 before any probe: trivial edits caller does directly; everything else delegates per `ade.scenarios.*`, each item declaring a capability (provider/model/reasoningEffort) with NO fixed channel — agent discovers channels live (MCP/CLI/nested), picks direct > 1-hop > 2-hop, max 2 hops; `"self"` = caller takes over. Full routing in §1–§4; config schema in references/工作区配置手册.md.
+  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent (Codex / pi / others) implements. Use for write/modify/refactor/fix/review code, implement features, debug, 解决合并冲突, 变基冲突, 代码审查, 编码委派, coding-agent availability. Route per §1 before any probe: trivial edits caller does directly; everything else delegates per `ade.scenarios.*`, each item declaring a capability (provider/model/reasoningEffort) with NO fixed channel — agent discovers channels live (MCP/CLI/nested) and decides which to use by itself, max 2 hops; `"self"` = caller takes over. Full routing in §1–§4; config schema in references/工作区配置手册.md.
 ---
 
 # 调用方（产品经理）↔ ADE 执行工具（开发者）协作规范
 
 任何工具/客户端均可作为调用方按本规范使用**配置的 ADE 工具**；本规范不绑定特定编码代理。
 
-**要驱动什么从工作区配置 `ade` 读，怎么驱动由 agent 现场判断，都不在本技能里写死。** 场景 `ade.scenarios.<场景>` 填**能力声明有序数组**：每项 `{provider, model, reasoningEffort}`（只说"用哪个引擎、什么模型、什么思考强度"，**不写 MCP / CLI / 通道**），末尾可写 `"self"` 兜底；权限按场景自动定（develop=write，codeReview/uiReview=readonly）。**通道由 agent 按当前会话实际能调到的能力发现**：直连 MCP、CLI、经另一个工具嵌套委派都算，按"直连 > 单跳 > 多跳"自主选，链深上限 2 跳防环。旧写法（`mcp` / 工具名 / 工具池 / 内嵌完整项）继续兼容，`mcp` 仅作优先提示、不作硬约束。配置写法见 `references/工作区配置手册.md`；缺 `ade` 键按工作区配置铁律带建议问一次、写回再用。
+**要驱动什么从工作区配置 `ade` 读，怎么驱动由 agent 现场判断，都不在本技能里写死。** 场景 `ade.scenarios.<场景>` 填**能力声明有序数组**：每项 `{provider, model, reasoningEffort}`（只说"用哪个引擎、什么模型、什么思考强度"，**不写 MCP / CLI / 通道**），末尾可写 `"self"` 兜底；权限按场景自动定（develop=write，codeReview/uiReview=readonly）。**通道由 agent 按当前会话实际能调到的能力发现并自己判断用哪个**：直连 MCP、CLI、经另一个工具嵌套委派都算，**不预设通道优先级**，链深上限 2 跳防环。旧写法（`mcp` / 工具名 / 工具池 / 内嵌完整项）继续兼容，`mcp` 仅作优先提示、不作硬约束。配置写法见 `references/工作区配置手册.md`；缺 `ade` 键按工作区配置铁律带建议问一次、写回再用。
 
 ## 0. 谁该遵守哪几条（先读这条，避免角色误读）
 
@@ -59,7 +59,7 @@ description: >-
 | 嵌套委派 | T3Code 里让 antigravity 派 codex；A 工具调 B 工具再调 C 引擎 | 2 |
 | 子代理 | 派一个 subagent 去驱动该引擎（若它能调到） | 1 |
 
-**发现与选路**：对当前能力，列出本会话**实际能调到**的所有通道（工具清单 + 可用 CLI + 可嵌套的工具），逐个验证能否驱动该 `provider`；按 **直连 > 单跳 > 多跳** 排序，同层按可用性缓存（§2.2）。**链深上限 2 跳**——超过 2 跳的通道不试（防止 A→B→C→… 无限嵌套）。能驱动就派；调用失败按 §2.3 降级。旧配置写了 `mcp` → 该通道优先试，但调不到**不算能力不可达**，继续试其它通道。
+**发现与选路**：对当前能力，列出本会话**实际能调到**的所有通道（工具清单 + 可用 CLI + 可嵌套的工具），逐个验证能否驱动该 `provider`；**用哪个通道由 agent 自己判断，不预设优先级**，可用性缓存（§2.2）作参考。**链深上限 2 跳**——超过 2 跳的通道不试（防止 A→B→C→… 无限嵌套）。能驱动就派；调用失败按 §2.3 降级。旧配置写了 `mcp` → 该通道优先试，但调不到**不算能力不可达**，继续试其它通道。
 
 | 开关（仅旧写法用；新形态由数组顺序 + `self` 表达） | 取值 | 语义 |
 | --- | --- | --- |
