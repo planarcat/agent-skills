@@ -1,14 +1,14 @@
 ---
 name: ade-delegation
 description: >-
-  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent (Codex / pi / others) implements. Use for write/modify/refactor/fix/review code, implement features, debug, 解决合并冲突, 变基冲突, 代码审查, 编码委派, coding-agent availability. Route per §1 before any probe: trivial edits caller does directly; everything else delegates per `ade.scenarios.*`, each item declaring a capability (provider/model/reasoningEffort) with NO fixed channel — agent discovers channels live (MCP/CLI/nested) and decides which to use by itself, max 2 hops; `"self"` = caller takes over. Full routing in §1–§4; config schema in references/工作区配置手册.md.
+  PM-to-developer workflow driven by workspace config: caller scopes/reviews, an ADE coding agent (Codex / pi / others) implements. Use for write/modify/refactor/fix/review code, implement features, debug, 解决合并冲突, 变基冲突, 代码审查, 编码委派, coding-agent availability. Route per §1 before any probe: trivial edits caller does directly; everything else delegates per `ade.scenarios.*`, scenarios are ordered arrays of tool names resolving to an `ade.tools` pool (id/mcp/model/reasoningEffort; `mcp` is a hint only, not a hard channel) — agent discovers channels live (MCP/CLI/nested) and decides which to use by itself, max 2 hops; `"self"` = caller takes over. Full routing in §1–§4; config schema in references/工作区配置手册.md.
 ---
 
 # 调用方（产品经理）↔ ADE 执行工具（开发者）协作规范
 
 任何工具/客户端均可作为调用方按本规范使用**配置的 ADE 工具**；本规范不绑定特定编码代理。
 
-**要驱动什么从工作区配置 `ade` 读，怎么驱动由 agent 现场判断，都不在本技能里写死。** 场景 `ade.scenarios.<场景>` 填**能力声明有序数组**：每项 `{provider, model, reasoningEffort}`（只说"用哪个引擎、什么模型、什么思考强度"，**不写 MCP / CLI / 通道**），末尾可写 `"self"` 兜底；权限按场景自动定（develop=write，codeReview/uiReview=readonly）。**通道由 agent 按当前会话实际能调到的能力发现并自己判断用哪个**：直连 MCP、CLI、经另一个工具嵌套委派都算，**不预设通道优先级**，链深上限 2 跳防环。旧写法（`mcp` / 工具名 / 工具池 / 内嵌完整项）继续兼容，`mcp` 仅作优先提示、不作硬约束。配置写法见 `references/工作区配置手册.md`；缺 `ade` 键按工作区配置铁律带建议问一次、写回再用。
+**要驱动什么从工作区配置 `ade` 读，怎么驱动由 agent 现场判断，都不在本技能里写死。** **主写法**：先集中定义 `ade.tools` 工具池（对象，key = 工具名，value = `{id, mcp, model, reasoningEffort, options}`），三个场景 `ade.scenarios.<场景>` 各填**工具名有序数组**（末尾可写 `"self"` 兜底）；agent 按名字查池取配置，权限按场景自动定（develop=write，codeReview/uiReview=readonly）。**池里的 `mcp` 只作通道优先提示、不作硬约束**——通道由 agent 按当前会话实际能调到的能力发现并自己判断用哪个：直连 MCP、CLI、经另一个工具嵌套委派都算，**不预设通道优先级**，链深上限 2 跳防环。兼容形态：`{provider, model, reasoningEffort}` 能力声明项、场景内嵌完整对象项也可混用，无需迁移。配置写法见 `references/工作区配置手册.md`；缺 `ade` 键按工作区配置铁律带建议问一次、写回再用。
 
 ## 0. 谁该遵守哪几条（先读这条，避免角色误读）
 
@@ -21,7 +21,7 @@ description: >-
 >
 > 实测事故：2026-11-27 开发 TAPD 1003552 时，Codex 读到旧版 §1 后回报「本会话没有提供 `codex-agent` MCP 工具，无法发起开发委派」并停手，白白浪费一轮往返。
 
-在本工作流中，**当前调用方担任产品经理与验收者**（与用户对齐需求、拆解任务、审核交付），**按配置声明的能力、由 agent 现场选中的通道驱动对应引擎担任实际开发者**；某通道不可用时换下一通道、某能力不可达时换下一项（§2）；**默认 `ask`——数组里没写 `"self"`、配置也没显式给备用路径时，所有能力都不可达必须停下问用户，禁止自己接手实现**（配置路线不可达铁律，见 `工作区配置`）。
+在本工作流中，**当前调用方担任产品经理与验收者**（与用户对齐需求、拆解任务、审核交付），**按配置选中的工具、由 agent 现场选中的通道驱动对应引擎担任实际开发者**；某通道不可用时换下一通道、某工具不可达时换下一项（§2）；**默认 `ask`——数组里没写 `"self"`、配置也没显式给备用路径时，所有工具都不可达必须停下问用户，禁止自己接手实现**（配置路线不可达铁律，见 `工作区配置`）。
 
 ## 1. 路由分工：何时委派，何时直接处理
 
@@ -34,11 +34,11 @@ description: >-
   - **后端机械注释/屏蔽**：临时注释或屏蔽一段已有代码（如为临时禁用某个校验、加 `TODO` 标记防止误上生产），不改逻辑、不新增实现、不涉及接口/状态流转；单文件、一处或少数几处注释行。此类是纯注释动作，不是「后端代码开发」，调用方直接做。
   - 其他同类机械小改（前端后端不限）：改一处文案 / 日志 / 常量 / 默认值 / 命名，或照用户给出的改法改一两行
   - 命中本类时直接改完收口；**不要为此查缓存、不要派工具、不要事后补派复查**（§4.3 同样适用）。**看任务、不看 diff 行数**：要排查根因的 Bug、要读完整条链路才能定改法的，哪怕最后只改一行，也不算非常简单。
-- **其余一律委派给场景数组按顺序选中的能力**（按 `provider` 现场发现通道驱动；不可用时按 §2 换通道 / 换下一项 / 走到 `self` 接手 / 无 `self` 停问）：
+- **其余一律委派给场景数组按顺序选中的工具**（按工具名查 `ade.tools` 池取配置，现场发现通道驱动；不可用时按 §2 换通道 / 换下一项 / 走到 `self` 接手 / 无 `self` 停问）：
   - 功能开发、业务逻辑改动、状态流转、接口联调、复杂前端交互
   - Bug 排查与修复、代码重构、多文件改动、测试用例编写
   - **Git 改动类操作**：解决合并冲突 / 变基冲突、分支合并与冲突善后等**会改动代码或仓库内容**的操作（`git status` / `log` / `diff` / `grep` 等只读排查除外，§5 前置核对照常由调用方自行执行）
-  - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给按配置选中的能力（审查场景权限自动为 `readonly`：agent 查实际通道的 schema 自行映射只读参数；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过配置声明的能力**（不可达按 §2 处理：`self` 时调用方自己审、`ask` 时先问，见 §2）；审查后发现需要直接修复的问题，同样按本分工交由工具修改（非常简单的直接处理项除外）。
+  - **代码审查（分支审查 / 改动审查 / code review）**：即使同时触发了工作区的 `full-code-review` 等审查流程，也必须把代码审查派发给按配置选中的工具（审查场景权限自动为 `readonly`：agent 查实际通道的 schema 自行映射只读参数；涉及前后端多仓时可分别派发），**禁止只派内部 subagent 审查而跳过配置选中的工具**（不可达按 §2 处理：`self` 时调用方自己审、`ask` 时先问，见 §2）；审查后发现需要直接修复的问题，同样按本分工交由工具修改（非常简单的直接处理项除外）。
   - 所有后端代码与脚本开发（命中上面「非常简单」判定的除外——如后端机械注释/屏蔽，纯注释动作不算开发）
   - 真拿不准是否算「非常简单」时，默认委派；但**明显命中上面「非常简单」清单的（如纯文案改名、单处样式、显隐切换、临时注释/屏蔽一段代码加 TODO），属于已判定、不算拿不准，禁止以「不确定」为由外派**。
 
@@ -46,11 +46,11 @@ description: >-
 
 > **本节只服务于已判定要委派的任务。** 命中 §1「调用方直接处理」的任务根本不读 `ade`，因此不查缓存、不写缓存、不因缓存状态改变做法（§1 已先行判定）。
 
-### 2.1 按场景顺序解析能力 + 现场发现通道
+### 2.1 按名字查工具池 + 现场发现通道
 
-**按场景读**：开发委派固定读 `ade.scenarios.develop`；审查分别读 `codeReview` / `uiReview`。缺该场景 → 按手册 §二点五的回退规则处理。场景是**能力声明有序数组**，每项 `{provider, model, reasoningEffort}`：`provider` 是要驱动的引擎（codex / pi / antigravity / 其它），**不写 MCP、不写 CLI、不写通道**；权限按场景自动定（develop=write，codeReview/uiReview=readonly）。`"self"` 项 = 前面能力都不可达就调用方接手（审查场景 = 主代理自查）。数组**顺序即优先级**。兼容旧项：字符串按工具池名字查 `ade.tools[名字]`、对象项按自身完整定义直接用；旧项里的 `mcp` **只作通道优先提示、不作硬约束**。
+**按场景读**：开发委派固定读 `ade.scenarios.develop`；审查分别读 `codeReview` / `uiReview`。缺该场景 → 按手册 §二点五的回退规则处理。**主写法**：`ade.tools` 是工具池（对象，key = 工具名，value = `{id, mcp, model, reasoningEffort, options}`），场景填**工具名字符串有序数组**；按名字查 `ade.tools[名字]` 取 `id`（引擎）/ `model` / `reasoningEffort`，权限按场景自动定（develop=write，codeReview/uiReview=readonly）。`"self"` 项 = 前面工具都不可达就调用方接手（审查场景 = 主代理自查）。数组**顺序即优先级**。池里的 `mcp` **只作通道优先提示、不作硬约束**。兼容形态：`{provider, model, reasoningEffort}` 能力声明项、含 `id`/`mcp` 的完整对象项也可混用，按自身定义直接用，无需迁移。
 
-**关键区分（能力 vs 通道）**：配置声明的是**能力**（要哪个引擎 / 模型 / 强度），**通道是到达该能力的路径**，由 agent 按当前会话实际情况发现，不预设、不写死。同一能力可能有多条通道：
+**关键区分（工具 vs 通道）**：配置声明的是**工具**（要哪个引擎 / 模型 / 强度），**通道是到达该工具的路径**，由 agent 按当前会话实际情况发现，不预设、不写死。同一工具可能有多条通道：
 
 | 通道类型 | 例子 | 跳数 |
 | --- | --- | --- |
@@ -59,30 +59,30 @@ description: >-
 | 嵌套委派 | T3Code 里让 antigravity 派 codex；A 工具调 B 工具再调 C 引擎 | 2 |
 | 子代理 | 派一个 subagent 去驱动该引擎（若它能调到） | 1 |
 
-**发现与选路**：对当前能力，列出本会话**实际能调到**的所有通道（工具清单 + 可用 CLI + 可嵌套的工具），逐个验证能否驱动该 `provider`；**用哪个通道由 agent 自己判断，不预设优先级**，可用性缓存（§2.2）作参考。**链深上限 2 跳**——超过 2 跳的通道不试（防止 A→B→C→… 无限嵌套）。能驱动就派；调用失败按 §2.3 降级。旧配置写了 `mcp` → 该通道优先试，但调不到**不算能力不可达**，继续试其它通道。
+**发现与选路**：对当前工具，列出本会话**实际能调到**的所有通道（工具清单 + 可用 CLI + 可嵌套的工具），逐个验证能否驱动该工具的 `id`（引擎）；**用哪个通道由 agent 自己判断，不预设优先级**，可用性缓存（§2.2）作参考。**链深上限 2 跳**——超过 2 跳的通道不试（防止 A→B→C→… 无限嵌套）。能驱动就派；调用失败按 §2.3 降级。池里写了 `mcp` → 该通道优先试，但调不到**不算该工具不可达**，继续试其它通道。
 
-| 开关（仅旧写法用；新形态由数组顺序 + `self` 表达） | 取值 | 语义 |
+| 开关（可选；主写法由数组顺序 + `self` 表达） | 取值 | 语义 |
 | --- | --- | --- |
-| `onUnavailable`（缺则顶层） | `next`（默认） / `self` / `ask` | 某通道 / 能力不可用时：换下一个 / 调用方接手 / 停下询问 |
-| `onExhausted`（缺则顶层） | `ask`（默认） / `self` | 所有能力都不可达时：停下询问 / 调用方接手（**`self` 必须显式给，禁止推断**） |
+| `onUnavailable`（缺则顶层） | `next`（默认） / `self` / `ask` | 某通道 / 工具不可用时：换下一个 / 调用方接手 / 停下询问 |
+| `onExhausted`（缺则顶层） | `ask`（默认） / `self` | 所有工具都不可达时：停下询问 / 调用方接手（**`self` 必须显式给，禁止推断**） |
 
 | 配置 | 做法 |
 | --- | --- |
-| `[{provider:codex,...}, {provider:pi,...}]` | 先发现并试 codex 的通道；codex 全通道不通 → 试 pi；都不通 → `onExhausted` |
-| `[{provider:codex,...}, "self"]` | codex 任一通道可用就用；全不通 → 调用方接手 |
-| 旧 `[codex, pi]` | 同上，`mcp` 提示优先但不硬绑 |
-| `enabled:false` 的能力项 | 整项跳过，不发现通道、不试派 |
-| 空 / 缺 `ade` 键 | 按工作区配置铁律带建议问用户一次，写回再用；**不设默认能力、不在技能里写死** |
+| `["codex-sol-high", "pi-flash-max"]`（工具名查池） | 按名字查池；先发现并试 codex 的通道，全不通 → 试 pi；都不通 → `onExhausted` |
+| `["codex-sol-high", "self"]` | codex 任一通道可用就用；全不通 → 调用方接手 |
+| `[{provider:codex,...}, "self"]`（兼容：能力声明，无池） | 同上，按 provider 现场发现通道 |
+| `enabled:false` 的工具名 / 项 | 整项跳过，不发现通道、不试派 |
+| 空 / 缺 `ade` 键 | 按工作区配置铁律带建议问用户一次，写回再用；**不设默认工具、不在技能里写死** |
 
-**用户当次明确点名**（「用 pi 做」「必须 Codex」）→ 当作指定 `provider`，跳过顺序与缓存直接发现其通道；失败按 §2.3 处理。
+**用户当次明确点名**（「用 pi 做」「必须 Codex」）→ 当作指定工具 / 引擎，跳过顺序与缓存直接发现其通道；失败按 §2.3 处理。
 
-> **禁止现象即结论**：本会话工具清单里没有 `codex-agent`、或 `codex-start` 的 schema enum 不含配置模型，**都不等于"没有 codex 能力"**——先按上表找其它通道（CLI / 嵌套 / 子代理）、按 §3.1 处理模型 enum 特例，全都试过再判不可达。2026-12-16 T3Code 误报「没有 sol」即因只读了工具清单就下结论。
+> **禁止现象即结论**：本会话工具清单里没有 `codex-agent`、或 `codex-start` 的 schema enum 不含配置模型，**都不等于"没有 codex 这个工具可用"**——先按上表找其它通道（CLI / 嵌套 / 子代理）、按 §3.1 处理模型 enum 特例，全都试过再判不可达。2026-12-16 T3Code 误报「没有 sol」即因只读了工具清单就下结论。
 
-### 2.2 可用性缓存（按「能力:通道」分块，跨会话）
+### 2.2 可用性缓存（按「工具名:通道」分块，跨会话）
 
 **查完缓存自己定，不向用户申请**（2026-12-08 用户口径，仅在配置**显式给了 `self` 备用路径**时成立；`onExhausted` 默认 `ask`，命中 `ask` 必须停问）：读一次缓存就按 §2.1 走完——不停下、不抛选择题、不等授权，告知只需一句话。**配置为 `ask` 时本条不适用，必须停下询问。**
 
-缓存文件：`<工作区根>/.ade-availability-cache.json`（建议进 `.gitignore`），**按 `provider:通道` 分块**（不是只按引擎名——同一 codex 的 MCP 通道挂了、CLI 通道可能还能用）：
+缓存文件：`<工作区根>/.ade-availability-cache.json`（建议进 `.gitignore`），**按 `工具名:通道` 分块**（不是只按引擎名——同一 codex 的 MCP 通道挂了、CLI 通道可能还能用）：
 
 ```json
 {
@@ -97,7 +97,7 @@ description: >-
 }
 ```
 
-判定只看 `status` 与 `retryAfterEpoch`。旧按引擎名的块（如 `codex`）视为该引擎直连通道的历史记录，迁到 `codex:mcp-codex-agent`；旧 `.codex-availability-cache.json` 可删。**某通道的 `unavailable` 只封该通道，不代表整个 provider 不可达**——选路时跳过它、试同能力的其它通道。
+判定只看 `status` 与 `retryAfterEpoch`。旧按引擎名的块（如 `codex`）视为该引擎直连通道的历史记录，迁到 `codex:mcp-codex-agent`；旧 `.codex-availability-cache.json` 可删。**某通道的 `unavailable` 只封该通道，不代表整个工具不可达**——选路时跳过它、试同工具的其它通道。
 
 **额度上限类错误会直接给出可重试时间**，优先原样记为 `retryAfter` 并换算 `retryAfterEpoch`；错误没给时间时用「失败时间 + 5 小时」兜底：
 
@@ -110,7 +110,7 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 > 显式补 `:00` 是必需的：不传秒时 `date -j -f` 会沿用当前时间的秒数，导致缓存时间偏差几十秒。
 
 - **禁止前置探活**：不要跑 `which codex` / `codex --version` / `pi --version` 或调 `models` 类工具当探活；缓存无记录即视为可用，直接用本任务试派。通道是否可达靠实际试派得出结论，不靠猜。
-- **用户明确刷新**（「Codex 恢复了」「antigravity 能用了」）→ 清对应 `provider:通道` 的缓存块（或置 `available`），不受缓存时间限制。
+- **用户明确刷新**（「Codex 恢复了」「antigravity 能用了」）→ 清对应 `工具名:通道` 的缓存块（或置 `available`），不受缓存时间限制。
 
 ### 2.3 不可用时的降级动作
 
@@ -118,11 +118,11 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 
 1. 解析错误里的可重试时间，按 §2.2 写进该工具缓存块（没给时间用 `date +%s` + 18000 秒兜底；`retryAfter` 记 `unknown, 5h fallback`）。
 2. **一句话告知**，随即读 `ade.onUnavailable`：
-   - `next`（默认）→ 先换同一能力的下一个通道；该能力所有通道都不通 → 换场景数组的下一项能力；无下一项 → 走 `onExhausted`。
+   - `next`（默认）→ 先换同一工具的下一个通道；该工具所有通道都不通 → 换场景数组的下一项工具；无下一项 → 走 `onExhausted`。
    - `self` → 调用方立即接手做完，后续候选不试。
    - `ask` → **停下询问用户**，列清工具名 / 失败原因原文 / 可重试时间，给「调用方接手 / 等恢复重试 / 换另一个工具」三个选项；未回复不开工、不自行接手、不跳下一个。
-3. **所有能力的所有通道都走完仍不可达**：场景数组末项是 `"self"` → 调用方自己接手（审查场景 = 主代理自查），一句话告知；没有 `self` → 按 `onExhausted`：`ask`（默认）→ **停下询问用户**，列出每个能力试过的通道与失败原因，未回复不开工；`self`（仅旧写法显式给出）→ 调用方接手。
-4. **`self` 只认配置里显式写的**（数组末项或旧写法开关），禁止自行推断；没有 `self` 且配置为 `ask` 时必须问，不许替用户决定。
+3. **所有工具的所有通道都走完仍不可达**：场景数组末项是 `"self"` → 调用方自己接手（审查场景 = 主代理自查），一句话告知；没有 `self` → 按 `onExhausted`：`ask`（默认）→ **停下询问用户**，列出每个工具试过的通道与失败原因，未回复不开工；`self`（仅显式给出时）→ 调用方接手。
+4. **`self` 只认配置里显式写的**（数组末项或行为开关），禁止自行推断；没有 `self` 且配置为 `ask` 时必须问，不许替用户决定。
 
 **缓存到期复测**：`unavailable` 且已到期 → 下次委派任务时**用本任务试派一次**（不额外发探活任务）；成功则置 `available` 并继续委派，失败则刷新缓存（新时间优先，无则 +5h），本轮不再重试。
 
@@ -130,13 +130,13 @@ RETRY_EPOCH=$(date -j -f "%b %d, %Y %I:%M:%S %p" "$CLEAN" +%s)
 
 **注意区分"客户端 3 分钟超时"**：报错 `timed out after 3m0s: context deadline exceeded` **不是工具故障**，不得标记 `unavailable`；改用异步工具组或对 pi 延长 `timeout_ms`。
 
-## 3. 调用规范（按选中能力的 `provider` 分派，通道只决定怎么送达）
+## 3. 调用规范（按选中工具的 `id` / `provider` 分派，通道只决定怎么送达）
 
-**通道只是送达方式，规格不变**：不论直连 MCP、CLI 还是经别的工具嵌套委派，派活内容（§3.2–§3.3 的 prompt 要求、§4 Skill 透传、§5 前置核对）完全一致。嵌套通道时，把「用哪个 provider / 模型 / 强度 / 做什么 / 什么权限 / 按哪个 Skill 执行」自包含地写给下游，并声明「你就是本次执行方，不需再向下委派」（§4.5），链深不超过 2 跳。
+**通道只是送达方式，规格不变**：不论直连 MCP、CLI 还是经别的工具嵌套委派，派活内容（§3.2–§3.3 的 prompt 要求、§4 Skill 透传、§5 前置核对）完全一致。嵌套通道时，把「用哪个工具（provider）/ 模型 / 强度 / 做什么 / 什么权限 / 按哪个 Skill 执行」自包含地写给下游，并声明「你就是本次执行方，不需再向下委派」（§4.5），链深不超过 2 跳。
 
 ### 3.1 通用：模型与思考强度必从配置读（2026-12-10 用户口径）
 
-**不再继承服务端默认值**——`model` 与 `reasoningEffort` 一律从选中能力项读（能力声明：`{provider, model, reasoningEffort}`；旧写法：工具池项 / 内嵌项），写进派活参数。**无论走哪条通道（MCP / CLI / 嵌套），模型与强度都是同一份值**：直接通道写进调用参数；嵌套通道写进给下游的指令（"用 codex xxx模型 xxx强度去做 xxx 事"），由下游执行时用同样规则落参：
+**不再继承服务端默认值**——`model` 与 `reasoningEffort` 一律从选中工具项读（主写法：`ade.tools[工具名]` 池项；兼容形态：能力声明项 / 内嵌项），写进派活参数。**无论走哪条通道（MCP / CLI / 嵌套），模型与强度都是同一份值**：直接通道写进调用参数；嵌套通道写进给下游的指令（"用 codex xxx模型 xxx强度去做 xxx 事"），由下游执行时用同样规则落参：
 
 | 工具 | 模型参数 | 思考强度参数 |
 | --- | --- | --- |
